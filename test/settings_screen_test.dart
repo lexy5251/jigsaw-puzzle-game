@@ -143,7 +143,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(VintageTabBar),
         matching: find.text('Settings'),
       ),
     );

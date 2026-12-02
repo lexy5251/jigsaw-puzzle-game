@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jigsaw_puzzle/bonus_board.dart';
 import 'package:jigsaw_puzzle/game_haptics.dart';
 import 'package:jigsaw_puzzle/piece_shapes.dart';
-import 'package:jigsaw_puzzle/studio_surfaces.dart';
+
 import 'package:jigsaw_puzzle/studio_theme.dart';
 
 import 'test_helpers.dart';
@@ -74,7 +74,7 @@ void main() {
   Offset dragHome(WidgetTester tester, int cell) {
     final boardSize = tester.getSize(
       find.descendant(
-        of: find.byType(FramedArt),
+        of: find.byType(BonusBoardCard),
         matching: find.byType(LayoutBuilder),
       ),
     );

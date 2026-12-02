@@ -216,19 +216,21 @@ class _BonusBoardCardState extends State<BonusBoardCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return PaintedCard(
-      padding: const EdgeInsets.all(16),
+    // A quiet tan board zone, not a sticker card (v9 `.bonuscard`): this IS
+    // a play board, and the board-calm gate keeps the chunky chrome off it.
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      decoration: const BoxDecoration(
+        color: StudioColors.board,
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             'BONUS PUZZLE',
             textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: StudioColors.structureDark,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 2.4,
-            ),
+            style: eyebrowTextStyle(theme),
           ),
           const SizedBox(height: 12),
           Semantics(
@@ -242,7 +244,12 @@ class _BonusBoardCardState extends State<BonusBoardCard> {
                       '${_loose.isEmpty ? '' : ', ${_loose.length} to place'}',
             child: AspectRatio(
               aspectRatio: 1,
-              child: FramedArt(child: _board()),
+              // Same clip the retired frame provided (loose pieces and
+              // shadows stay inside), minus its border.
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(10)),
+                child: _board(),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -284,9 +291,11 @@ class _BonusBoardCardState extends State<BonusBoardCard> {
     const SizedBox(height: 10),
     Semantics(
       identifier: 'bonus-board-play',
-      child: FilledButton(
-        onPressed: widget.onPlay,
-        child: const Text('Play this painting'),
+      child: ButtonShadow(
+        child: FilledButton(
+          onPressed: widget.onPlay,
+          child: const Text('Play this painting'),
+        ),
       ),
     ),
   ];
@@ -310,7 +319,9 @@ class _BonusBoardCardState extends State<BonusBoardCard> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                const ColoredBox(color: StudioColors.ground),
+                // Same tan as the zone around it: empty cells read as bare
+                // board, only the outlines mark the waiting spots.
+                const ColoredBox(color: StudioColors.board),
                 // Each layer draws the full image clipped to its piece, so
                 // a knob reaching into a neighbor cell shows exactly that
                 // neighbor's bit of artwork.

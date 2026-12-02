@@ -908,7 +908,7 @@ class _StoryScreenState extends State<StoryScreen>
   static const _speckSpots = <(double, double, double, Color, double)>[
     (-120, -56, 0.25, StudioColors.structureInk, 3),
     (105, -44, -0.18, StudioColors.tomato, 6),
-    (-128, 32, 0.35, StudioColors.salmon, 3),
+    (-128, 32, 0.35, StudioColors.rose, 3),
     (112, 40, -0.28, StudioColors.structureInk, 3),
     (-6, -72, 0.14, StudioColors.tomato, 3),
   ];
@@ -993,13 +993,8 @@ class _StopThumb extends StatelessWidget {
           // shadow is layered on here.
           DecoratedBox(
             decoration: const BoxDecoration(
-              borderRadius: BorderRadius.all(TiltedPhotoCard.cornerRadius),
-              boxShadow: [
-                BoxShadow(
-                  color: StudioColors.structureInk,
-                  offset: Offset(3, 3),
-                ),
-              ],
+              borderRadius: BorderRadius.all(FramedArt.cornerRadius),
+              boxShadow: [PaintedCard.softShadow],
             ),
             child: FramedThumbnail(
               dimension: 92,
@@ -1044,11 +1039,7 @@ class _RereadBubble extends StatelessWidget {
         children: [
           Text(
             'SCENE $number · ${stop.image.title.toUpperCase()}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: StudioColors.structureDark,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-            ),
+            style: eyebrowTextStyle(theme),
           ),
           const SizedBox(height: 6),
           Text(stop.text, style: theme.textTheme.bodySmall),
@@ -1124,7 +1115,7 @@ class _MysteryCard extends StatelessWidget {
                         '?',
                         style: TextStyle(
                           fontFamily: 'Rokkitt',
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           fontSize: 54,
                           color: StudioColors.structureInk,
                         ),
@@ -1152,7 +1143,7 @@ class _MysteryCard extends StatelessWidget {
                         'PLAY',
                         style: TextStyle(
                           fontFamily: 'Rokkitt',
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           fontSize: 14,
                           letterSpacing: 1.5,
                           color: StudioColors.onTomato,
@@ -1201,21 +1192,21 @@ class _HintPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The v9 `.tapopen` pill: flame Rokkitt word on a bordered cream pill.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       decoration: BoxDecoration(
         color: StudioColors.card,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: StudioColors.structureInk, width: 1.5),
-        boxShadow: const [
-          BoxShadow(color: StudioColors.structureInk, offset: Offset(2, 2)),
-        ],
+        border: Border.all(color: StudioColors.structureInk, width: 2.5),
+        boxShadow: const [PaintedCard.groundShadow],
       ),
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: StudioColors.structureDark,
-          fontWeight: FontWeight.w600,
+          fontFamily: 'Rokkitt',
+          color: StudioColors.tomato,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -1229,23 +1220,22 @@ class _NumberTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The v9 `.snum` badge: a plain bordered circle, no shadow — tiny tags
+    // dropped the lift so only real cards cast it.
     return Container(
-      width: 24,
-      height: 24,
+      width: 26,
+      height: 26,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: StudioColors.card,
         shape: BoxShape.circle,
-        border: Border.all(color: StudioColors.structureInk, width: 2),
-        boxShadow: const [
-          BoxShadow(color: StudioColors.structureInk, offset: Offset(2, 2)),
-        ],
+        border: Border.all(color: StudioColors.structureInk, width: 2.5),
       ),
       child: Text(
         '$number',
         style: const TextStyle(
           fontFamily: 'Rokkitt',
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           fontSize: 12,
           color: StudioColors.ink,
         ),
@@ -1259,16 +1249,14 @@ class _DoneCheck extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The v9 `.scheck`: a flame disc, check in the pale flame text ink.
     return Container(
-      width: 22,
-      height: 22,
+      width: 24,
+      height: 24,
       decoration: BoxDecoration(
-        color: StudioColors.card,
+        color: StudioColors.tomato,
         shape: BoxShape.circle,
-        border: Border.all(color: StudioColors.structureInk, width: 2),
-        boxShadow: const [
-          BoxShadow(color: StudioColors.structureInk, offset: Offset(2, 2)),
-        ],
+        border: Border.all(color: StudioColors.structureInk, width: 2.5),
       ),
       child: const CustomPaint(painter: _CheckPainter()),
     );
@@ -1281,7 +1269,7 @@ class _CheckPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = StudioColors.tomato
+      ..color = StudioColors.onTomato
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round
@@ -1306,24 +1294,22 @@ class _EraTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The v9 `.sera` tag: shadow-less like the number badge, ink word.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
       decoration: BoxDecoration(
         color: StudioColors.card,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: StudioColors.structureInk, width: 1.5),
-        boxShadow: const [
-          BoxShadow(color: StudioColors.structureInk, offset: Offset(2, 2)),
-        ],
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: StudioColors.structureInk, width: 2),
       ),
       child: Text(
         era,
         style: const TextStyle(
-          fontFamily: 'Rokkitt',
-          fontWeight: FontWeight.w700,
+          fontFamily: 'Nunito',
+          fontWeight: FontWeight.w800,
           fontSize: 10,
           letterSpacing: 0.5,
-          color: StudioColors.structureDark,
+          color: StudioColors.ink,
         ),
       ),
     );
@@ -1359,7 +1345,7 @@ class _EndCircle extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Rokkitt',
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 fontSize: 12,
                 height: 1.1,
                 color: StudioColors.mutedInk,
@@ -1413,7 +1399,7 @@ class _EndPlaque extends StatelessWidget {
               'THE END',
               style: TextStyle(
                 fontFamily: 'Rokkitt',
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 fontSize: 22,
                 letterSpacing: 1,
                 color: StudioColors.ink,

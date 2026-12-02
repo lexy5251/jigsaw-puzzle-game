@@ -106,6 +106,10 @@ class PieceTray extends PositionComponent
   _ReturnFlight? _activeFlight;
 
   late final RectangleComponent _background;
+  late final RectangleComponent _topRule;
+
+  /// Height of the espresso rule along the tray's top edge.
+  static const _topRuleHeight = 2.5;
   late final ClipComponent _trayClip;
 
   double get _thumbnailHeight => trayThumbnailHeight(
@@ -154,6 +158,14 @@ class PieceTray extends PositionComponent
       paint: Paint()..color = StudioColors.tray,
     );
     add(_background);
+
+    // The drawer's top rule (v9 `.trayband`): the one espresso line that
+    // separates the tray from the board surface.
+    _topRule = RectangleComponent(
+      size: Vector2(size.x, _topRuleHeight),
+      paint: Paint()..color = StudioColors.structureInk,
+    );
+    add(_topRule);
 
     // Hide the parts of the scrolling strip that extend outside the tray.
     _trayClip = ClipComponent.rectangle(size: size.clone());
@@ -300,6 +312,7 @@ class PieceTray extends PositionComponent
     }
 
     _background.size = size.clone();
+    _topRule.size = Vector2(size.x, _topRuleHeight);
     _trayClip.size = size.clone();
     // A relayout invalidates a flying piece's endpoints; land it at once.
     _activeFlight?.finishNow();

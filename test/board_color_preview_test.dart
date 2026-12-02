@@ -118,7 +118,7 @@ void main() {
               fontFamily: 'Nunito',
               fontWeight: FontWeight.w700,
               fontSize: 24,
-              color: darkFill ? StudioColors.onTerracotta : StudioColors.ink,
+              color: darkFill ? StudioColors.onTomato : StudioColors.ink,
             ),
           ),
           textDirection: TextDirection.ltr,

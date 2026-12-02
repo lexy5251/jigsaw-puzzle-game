@@ -63,19 +63,6 @@ class CompletionCard extends StatelessWidget {
   /// exact duration, so keep them on this constant.
   static const fadeDuration = Duration(milliseconds: 350);
 
-  /// Light warm scrim (owner's pick over the mockup's gray-brown): dims
-  /// the board just enough that the finished painting still glows
-  /// through the blur.
-  static const _scrim = Color(0xFF937B52);
-
-  /// Deeper than the resting card shadows: this card floats over a blur,
-  /// so its edge only exists as shadow.
-  static const _floatShadow = BoxShadow(
-    color: StudioColors.warmShadow,
-    offset: Offset(0, 10),
-    blurRadius: 30,
-    spreadRadius: -6,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +85,10 @@ class CompletionCard extends StatelessWidget {
                 // just for fingers.
                 ModalBarrier(
                   dismissible: false,
-                  color: _scrim.withValues(alpha: 0.30 * t),
+                  // The warm scrim (owner's pick over the mockup's gray-brown): dims
+                  // the board just enough that the finished painting
+                  // still glows through the blur.
+                  color: StudioColors.scrim.withValues(alpha: 0.30 * t),
                 ),
                 // Intangible until fully faded in: Opacity never blocks
                 // hit-tests, and a near-invisible hero button must not
@@ -144,7 +134,7 @@ class CompletionCard extends StatelessWidget {
       return SizedBox(
         width: math.min(maxCardWidth, 360),
         child: PaintedCard(
-          shadow: _floatShadow,
+          shadow: PaintedCard.floatShadow,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -175,7 +165,7 @@ class CompletionCard extends StatelessWidget {
     return SizedBox(
       width: math.min(maxCardWidth, 620),
       child: PaintedCard(
-        shadow: _floatShadow,
+        shadow: PaintedCard.floatShadow,
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
@@ -220,15 +210,7 @@ class CompletionCard extends StatelessWidget {
   List<Widget> _info(BuildContext context) {
     final theme = Theme.of(context);
     return [
-      Text(
-        'FINISHED',
-        style: theme.textTheme.labelSmall?.copyWith(
-          // Eyebrows are structure-dark small caps (riso spec).
-          color: StudioColors.structureDark,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 2.4,
-        ),
-      ),
+      Text('FINISHED', style: eyebrowTextStyle(theme)),
       const SizedBox(height: 4),
       Text(
         image.title,
@@ -256,7 +238,11 @@ class CompletionCard extends StatelessWidget {
             ? 'A new piece is waiting in your Collection.'
             : '$piecesEarned new pieces are waiting in your Collection.',
         textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall,
+        // Full ink, unlike the muted count above it: this is the line
+        // that sends the player somewhere (v9 mock).
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: StudioColors.ink),
       ),
     );
   }
@@ -291,13 +277,8 @@ class CompletionCard extends StatelessWidget {
                     curve: Curves.elasticOut,
                     builder: (context, scale, child) =>
                         Transform.scale(scale: scale, child: child),
-                    child: const FamilyPiece(
-                      size: 44,
-                      fill: StudioColors.tomato,
-                      outline: StudioColors.card,
-                      strokeWidth: 1.4,
-                      rotationDegrees: 8,
-                    ),
+                    // The done sticker's art, pickup-sized.
+                    child: const StickerPiece(),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -307,11 +288,7 @@ class CompletionCard extends StatelessWidget {
                     children: [
                       Text(
                         'THE JOURNEY OPENS',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: StudioColors.structureDark,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.6,
-                        ),
+                        style: eyebrowTextStyle(theme),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -338,9 +315,11 @@ class CompletionCard extends StatelessWidget {
             const SizedBox(height: 8),
             Semantics(
               identifier: 'journey-see-collection',
-              child: FilledButton(
-                onPressed: onSeeCollection,
-                child: const Text('See the collection'),
+              child: ButtonShadow(
+                child: FilledButton(
+                  onPressed: onSeeCollection,
+                  child: const Text('See the collection'),
+                ),
               ),
             ),
           ],
@@ -355,15 +334,17 @@ class CompletionCard extends StatelessWidget {
     if (onNextPuzzle != null) ...[
       SizedBox(
         width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: onNextPuzzle,
-          icon: const RisoIcon(
-            RisoGlyph.forward,
-            size: 18,
-            color: StudioColors.onTomato,
+        child: ButtonShadow(
+          child: FilledButton.icon(
+            onPressed: onNextPuzzle,
+            icon: const RisoIcon(
+              RisoGlyph.forward,
+              size: 18,
+              color: StudioColors.onTomato,
+            ),
+            iconAlignment: IconAlignment.end,
+            label: const Text('Next puzzle'),
           ),
-          iconAlignment: IconAlignment.end,
-          label: const Text('Next puzzle'),
         ),
       ),
       const SizedBox(height: 2),
@@ -381,9 +362,11 @@ class CompletionCard extends StatelessWidget {
     ] else
       SizedBox(
         width: double.infinity,
-        child: FilledButton(
-          onPressed: onBackToGallery,
-          child: Text(exitLabel),
+        child: ButtonShadow(
+          child: FilledButton(
+            onPressed: onBackToGallery,
+            child: Text(exitLabel),
+          ),
         ),
       ),
   ];
@@ -392,7 +375,7 @@ class CompletionCard extends StatelessWidget {
   List<Widget> _paintSpecks() {
     Widget speck(
       double size,
-      int argb, {
+      Color color, {
       double? top,
       double? left,
       double? right,
@@ -403,14 +386,16 @@ class CompletionCard extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: Color(argb), shape: BoxShape.circle),
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
     return [
-      speck(9, 0xFFD9A33F, top: 90, left: 48),
-      speck(7, 0xFFC06A45, top: 60, right: 70),
-      speck(8, 0xFF7B8456, top: 150, right: 36),
-      speck(6, 0xFFD79B86, top: 170, left: 32),
+      // The vintage palette's warm corner: mustard and cinnamon (the
+      // flowers/food category accents) around the two chrome tokens.
+      speck(9, const Color(0xFFC9962E), top: 90, left: 48),
+      speck(7, StudioColors.tomato, top: 60, right: 70),
+      speck(8, StudioColors.rose, top: 150, right: 36),
+      speck(6, const Color(0xFFA8784A), top: 170, left: 32),
     ];
   }
 }

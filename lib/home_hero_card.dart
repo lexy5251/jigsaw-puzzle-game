@@ -103,16 +103,7 @@ class HomeHeroCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                eyebrow,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  // Eyebrows are structure-dark small caps (riso spec);
-                  // tomato stays reserved for actions and the rule line.
-                  color: StudioColors.structureDark,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                ),
-              ),
+              Text(eyebrow, style: eyebrowTextStyle(theme)),
               if (showTitle) ...[
                 const SizedBox(height: 2),
                 Text(
@@ -145,26 +136,39 @@ class HomeHeroCard extends StatelessWidget {
   }
 }
 
-/// The hero cards' compact action button — one definition, one look.
+/// The hero cards' compact action button — one definition, two voices:
+/// flame for the day's call to action (Begin), [ghost] cream for the
+/// quieter Resume (v9 `.btn.ghost`). Both carry the hard press shadow,
+/// a step shallower than full-width buttons at this compact size.
 class HeroCardButton extends StatelessWidget {
   const HeroCardButton({
     super.key,
     required this.label,
     required this.onPressed,
+    this.ghost = false,
   });
 
   final String label;
   final VoidCallback onPressed;
 
+  /// Card fill and ink text instead of flame.
+  final bool ghost;
+
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
-      style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        visualDensity: VisualDensity.compact,
+    return ButtonShadow(
+      // A step shallower than full-width buttons at this compact size.
+      offset: const Offset(0, 3),
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          visualDensity: VisualDensity.compact,
+          backgroundColor: ghost ? StudioColors.card : null,
+          foregroundColor: ghost ? StudioColors.ink : null,
+        ),
+        onPressed: onPressed,
+        child: Text(label),
       ),
-      onPressed: onPressed,
-      child: Text(label),
     );
   }
 }

@@ -65,12 +65,11 @@ class DailyPuzzleCard extends StatelessWidget {
           Semantics(label: _statusText(), child: const SizedBox.shrink()),
           if (bloomsToday)
             // The rule players otherwise trip over: only this painting
-            // clicks today's streak piece in.
+            // clicks today's streak piece in. Muted (v9 `.daily p`) — the
+            // flame on this card belongs to the eyebrow and Begin alone.
             Text(
               "Finish it and today's piece clicks in.",
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
+              style: theme.textTheme.bodySmall,
             ),
         ],
       ],
@@ -216,7 +215,7 @@ class DailyStreakRow extends StatelessWidget {
                     size: isToday ? 28 : 22,
                     fill: StudioColors.tomato,
                     // Today's win gets the print rim, like the sticker.
-                    stroke: isToday ? StudioColors.structureDark : null,
+                    stroke: isToday ? StudioColors.structureInk : null,
                     strokeWidth: 3.5,
                   )
                 : FamilyPiece(

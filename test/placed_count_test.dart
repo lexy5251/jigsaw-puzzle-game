@@ -54,7 +54,7 @@ void main() {
       );
       expect(resumed.placedCount.value, placed);
       expect(resumed.progress.lockedCount, placed);
-      expect(find.text('$placed / 24'), findsOneWidget);
+      expect(find.text('$placed / 24 PIECES'), findsOneWidget);
       final restored = resumed.world.children.whereType<PuzzlePiece>();
       expect(restored, hasLength(placed));
       for (final piece in restored) {

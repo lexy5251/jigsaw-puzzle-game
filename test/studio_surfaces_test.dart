@@ -138,25 +138,48 @@ void main() {
     expect(shadow.blurRadius, 0);
   });
 
-  testWidgets('RisoPageTitle: structure ink with the salmon misprint', (
+  testWidgets('RisoPageTitle: one espresso ink, misprint retired', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(theme: studioTheme(), home: const RisoPageTitle('Gallery')),
     );
     final text = tester.widget<Text>(find.text('Gallery'));
-    expect(text.style!.color, StudioColors.structureInk);
+    expect(text.style!.color, StudioColors.ink);
     expect(text.style!.fontFamily, 'Rokkitt');
-    final misprint = text.style!.shadows!.single;
-    expect(misprint.color, StudioColors.salmon);
-    expect(misprint.blurRadius, 0);
+    // The salmon misprint shadow retired with the vintage lock.
+    expect(text.style!.shadows, isNull);
   });
 
-  test('the structure ink is one constant (the cobalt-swap guarantee)', () {
-    // The violet→cobalt fallback must stay a two-value change in
+  testWidgets('RisoPageTitle: the accent suffix speaks rose', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(),
+        home: const RisoPageTitle('Choose a puzzle', accent: 'puzzle'),
+      ),
+    );
+    final text = tester.widget<Text>(find.text('Choose a puzzle'));
+    final span = text.textSpan! as TextSpan;
+    final accent = span.children!.single as TextSpan;
+    expect(accent.text, 'puzzle');
+    expect(accent.style!.color, StudioColors.rose);
+    // A non-suffix accent falls back to the plain one-ink title.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(),
+        home: const RisoPageTitle('Choose a puzzle', accent: 'choose'),
+      ),
+    );
+    expect(find.text('Choose a puzzle'), findsOneWidget);
+  });
+
+  test('the structure ink is one constant (the one-ink guarantee)', () {
+    // Re-inking the chrome must stay a one-value change in
     // studio_theme.dart; every sticker surface derives from these.
     expect(PaintedCard.softShadow.color, StudioColors.structureInk);
     expect(PaintedCard.groundShadow.color, StudioColors.structureInk);
     expect(StudioColors.cardShadow, StudioColors.structureInk);
+    // The one-ink rule itself: text and structure share the espresso.
+    expect(StudioColors.ink, StudioColors.structureInk);
   });
 }

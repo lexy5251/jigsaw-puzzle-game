@@ -29,12 +29,11 @@ void main() {
       size: singlePieceSize,
     );
 
-    expect(find.text('0 / 1'), findsOneWidget);
-    expect(find.text('pieces placed'), findsOneWidget);
+    expect(find.text('0 / 1 PIECES'), findsOneWidget);
 
     await completePuzzle(tester, game);
 
-    expect(find.text('1 / 1'), findsOneWidget);
+    expect(find.text('1 / 1 PIECES'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -96,15 +95,17 @@ void main() {
         // tools pill starves the title slot, but the load-bearing number
         // must never drop below readable — silent over-shrink would pass
         // every containment check above.
-        expect(tester.getRect(find.text('200 / 216')).height, greaterThan(12));
-        for (final text in ['200 / 216', 'pieces placed']) {
-          final finder = find.text(text);
-          final paragraph = tester.renderObject<RenderParagraph>(finder);
-          final rect = tester.getRect(finder);
-          expect(paragraph.didExceedMaxLines, isFalse);
-          expect(bar.contains(rect.topLeft), isTrue);
-          expect(bar.contains(rect.bottomRight), isTrue);
-        }
+        // Narrow phones drop the PIECES word so the numbers keep their
+        // size (the counter's own breakpoint, shared so they can't drift).
+        final counter = find.text(
+          width < compactCounterWidth ? '200 / 216' : '200 / 216 PIECES',
+        );
+        expect(tester.getRect(counter).height, greaterThan(12));
+        final paragraph = tester.renderObject<RenderParagraph>(counter);
+        final rect = tester.getRect(counter);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(bar.contains(rect.topLeft), isTrue);
+        expect(bar.contains(rect.bottomRight), isTrue);
         expect(
           find.bySemanticsLabel('200 of 216 pieces placed'),
           findsOneWidget,

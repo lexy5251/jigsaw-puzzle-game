@@ -11,24 +11,9 @@ import 'package:flutter/material.dart';
 
 import 'studio_theme.dart';
 
-/// Every glyph in the set. Names follow the icon reference sheet.
+/// Every glyph in the set. Names follow the icon reference sheet. (The
+/// four nav-tab glyphs retired with the text-pill VintageTabBar.)
 enum RisoGlyph {
-  /// A framed little painting — the Gallery tab.
-  gallery,
-
-  /// An open book — the Story tab.
-  story,
-
-  /// The family-A puzzle piece, outline — the My Puzzles tab at rest.
-  piece,
-
-  /// The family-A puzzle piece, filled — active nav / markers. Uses the
-  /// EXACT marker path so nav and card markers stay one shape.
-  pieceFilled,
-
-  /// Two sliders — the Settings tab (it's literally what the page is).
-  sliders,
-
   /// A dashed "ghost picture" — the image-preview toggle (play + setting).
   imagePreview,
 
@@ -130,16 +115,6 @@ class _RisoIconPainter extends CustomPainter {
       ..color = ink.withValues(alpha: 0.5);
 
     switch (glyph) {
-      case RisoGlyph.gallery:
-        _gallery(canvas, stroke, fill);
-      case RisoGlyph.story:
-        _story(canvas, stroke, faint);
-      case RisoGlyph.piece:
-        _piece(canvas, stroke);
-      case RisoGlyph.pieceFilled:
-        _pieceFilled(canvas, fill);
-      case RisoGlyph.sliders:
-        _sliders(canvas, stroke, fill);
       case RisoGlyph.imagePreview:
         _imagePreview(canvas, stroke);
       case RisoGlyph.options:
@@ -182,99 +157,6 @@ class _RisoIconPainter extends CustomPainter {
     ..cubicTo(22.3, 23.5, 23.7, 25.2, 25.2, 26.8)
     ..cubicTo(27.5, 23.2, 29.6, 20.4, 31.6, 18.8)
     ..cubicTo(33.6, 22.2, 35.4, 26.4, 36.6, 30.2);
-
-  void _gallery(Canvas canvas, Paint stroke, Paint fill) {
-    canvas
-      ..drawPath(_bowedFrame(), stroke)
-      ..drawPath(_hills(), stroke)
-      ..drawOval(
-        Rect.fromCenter(
-          center: const Offset(31.6, 14.3),
-          width: 5.4,
-          height: 5,
-        ),
-        fill,
-      );
-  }
-
-  void _story(Canvas canvas, Paint stroke, Paint faint) {
-    final cover = Path()
-      ..moveTo(24, 13.5)
-      ..cubicTo(20.4, 9.6, 13, 9, 7.6, 11.6)
-      ..cubicTo(7.1, 19.6, 7.1, 27.6, 7.9, 35.6)
-      ..cubicTo(13, 33.2, 20, 33.6, 24, 37.2)
-      ..cubicTo(28, 33.6, 35, 33.2, 40.1, 35.6)
-      ..cubicTo(40.9, 27.6, 40.9, 19.6, 40.4, 11.6)
-      ..cubicTo(35, 9, 27.6, 9.6, 24, 13.5)
-      ..close();
-    final spine = Path()
-      ..moveTo(24, 14)
-      ..cubicTo(23.6, 21, 23.7, 29, 24, 36.6);
-    final lines = Path()
-      ..moveTo(11.5, 16.5)
-      ..cubicTo(14.5, 15.6, 17.5, 15.6, 20, 16.4)
-      ..moveTo(11.5, 21.5)
-      ..cubicTo(14.5, 20.7, 17.5, 20.7, 20, 21.4);
-    canvas
-      ..drawPath(cover, stroke)
-      ..drawPath(spine, stroke)
-      ..drawPath(lines, faint..strokeWidth = 2.4);
-  }
-
-  void _piece(Canvas canvas, Paint stroke) {
-    // The looser hand-bent outline (reads at ≥24px; small filled contexts
-    // use the exact marker path instead).
-    final piece = Path()
-      ..moveTo(10.5, 16.5)
-      ..cubicTo(13, 16.1, 15.6, 16, 18.2, 16.2)
-      ..cubicTo(17.8, 9.6, 25.8, 9.2, 26, 15.8)
-      ..cubicTo(29.8, 15.6, 33.6, 15.8, 37.6, 16.4)
-      ..cubicTo(38, 19.6, 38.1, 22.6, 38, 25.6)
-      ..cubicTo(44.4, 25.4, 44.4, 33.2, 38.1, 33.4)
-      ..cubicTo(38.2, 36.6, 38, 40, 37.6, 43.4)
-      ..cubicTo(35, 43.8, 32.4, 44, 29.8, 43.8)
-      ..cubicTo(30.4, 50.2, 22.2, 50.6, 22.2, 44)
-      ..cubicTo(18.4, 44.2, 14.6, 44, 10.6, 43.4)
-      ..cubicTo(10, 34.4, 10, 25.4, 10.5, 16.5)
-      ..close();
-    canvas
-      ..save()
-      ..translate(4.1, -4.1)
-      ..scale(0.82)
-      ..drawPath(piece, stroke..strokeWidth = 3.2)
-      ..restore();
-  }
-
-  void _pieceFilled(Canvas canvas, Paint fill) {
-    canvas
-      ..save()
-      ..translate(24, 24)
-      ..rotate(3 * math.pi / 180)
-      ..translate(-24, -24)
-      ..drawPath(familyPiecePath(), fill)
-      ..restore();
-  }
-
-  void _sliders(Canvas canvas, Paint stroke, Paint fill) {
-    final lines = Path()
-      ..moveTo(8.5, 16.3)
-      ..cubicTo(18.5, 15.2, 29.5, 15.4, 39.5, 16.2)
-      ..moveTo(8.5, 32.3)
-      ..cubicTo(18.5, 31.2, 29.5, 31.4, 39.5, 32.2);
-    canvas.drawPath(lines, stroke);
-    // Knobs: ground-filled so they sit "on" the line, with the ink rim.
-    final knobFill = Paint()..color = StudioColors.ground;
-    for (final (cx, cy) in [(30.0, 15.7), (17.0, 31.7)]) {
-      final rect = Rect.fromCenter(
-        center: Offset(cx, cy),
-        width: 9.6,
-        height: 8.8,
-      );
-      canvas
-        ..drawOval(rect, knobFill)
-        ..drawOval(rect, stroke);
-    }
-  }
 
   // Longer dashes and near-solid hills: outline-and-dot glyphs carry far
   // less ink than their filled neighbors (edge piece, broom), so at equal

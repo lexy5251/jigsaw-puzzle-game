@@ -96,9 +96,12 @@ Future<PuzzleSize?> _pickSizeFromSheet(
 
   final choice = showModalBottomSheet<PuzzleSize>(
     context: context,
-    // Canvas ground behind the linen size rows — the themed sheet default
-    // is the same linen, which would make them invisible.
-    backgroundColor: StudioColors.ground,
+    // The sheet paints its own floating card (v9 `.sheetcard`); the route
+    // contributes nothing but the warm scrim.
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    // The v9 dim: the warm scrim at 35%, not Material's cold black.
+    barrierColor: StudioColors.scrim.withValues(alpha: 0.35),
     // The default half-screen cap would crowd out the framed preview. The
     // height cap moves inside the sheet (a LayoutBuilder), so it tracks
     // rotation and window resizes while the sheet is open — a constraint
@@ -324,12 +327,43 @@ class _PuzzleSizePickerState extends State<_PuzzleSizePicker> {
           final maxSheetHeight = viewport.maxHeight * 0.75;
           return ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxSheetHeight),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            // The v9 sheet is a floating sticker card, not an edge-to-edge
+            // sheet: breathing room on all sides, the full border, and the
+            // deepest card shadow in the app (it covers the board).
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              decoration: const BoxDecoration(
+                color: StudioColors.card,
+                borderRadius: BorderRadius.all(Radius.circular(20)),
+                border: Border.fromBorderSide(
+                  BorderSide(
+                    color: StudioColors.structureInk,
+                    width: PaintedCard.borderWidth,
+                  ),
+                ),
+                boxShadow: [PaintedCard.floatShadow],
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // The grab handle (v9 `.grab`) — pure decoration.
+                  ExcludeSemantics(
+                    child: Center(
+                      child: Container(
+                        width: 44,
+                        height: 5,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: StudioColors.structureInk.withValues(
+                            alpha: 0.35,
+                          ),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                  ),
                   // Title, preview, and rows all share one scroll view, so
                   // even enormous accessibility text can only push content
                   // behind the fold — never out of existence. The launch
@@ -378,9 +412,11 @@ class _PuzzleSizePickerState extends State<_PuzzleSizePicker> {
                   const SizedBox(height: 12),
                   Semantics(
                     identifier: 'puzzle-start',
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(context, _selected),
-                      child: Text(_actionLabel()),
+                    child: ButtonShadow(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(context, _selected),
+                        child: Text(_actionLabel()),
+                      ),
                     ),
                   ),
                 ],
@@ -455,22 +491,25 @@ class _SizeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final shape = RoundedRectangleBorder(
       borderRadius: _radius,
       side: selected
-          // The sticker treatment marks the picked row (riso chrome).
-          ? const BorderSide(color: StudioColors.structureInk, width: 2.5)
-          : const BorderSide(color: StudioColors.boardOutline),
+          // The picked row rings in flame (v9 `.srow.sel`).
+          ? const BorderSide(color: StudioColors.tomato, width: 2.5)
+          : const BorderSide(color: StudioColors.structureInk, width: 2),
     );
     return DecoratedBox(
       // Side-less shape: this box exists only to carry the hard offset
       // shadow — the Material below paints the border, and giving both
-      // the sided shape would stroke it twice (visibly darkening the
-      // translucent unselected outline).
+      // the sided shape would stroke it twice.
       decoration: ShapeDecoration(
         shape: const RoundedRectangleBorder(borderRadius: _radius),
-        shadows: selected ? const [PaintedCard.groundShadow] : const [],
+        // The selected lift is flame too — ring and shadow speak as one.
+        shadows: selected
+            ? const [
+                BoxShadow(color: StudioColors.tomato, offset: Offset(2, 3)),
+              ]
+            : const [],
       ),
       child: Material(
         color: StudioColors.card,
@@ -522,15 +561,17 @@ class _SizeOption extends StatelessWidget {
                     identifier:
                         'puzzle-in-progress-${image.id}-'
                         '${size.columns}x${size.rows}',
-                    child: Text(
+                    child: const Text(
                       statusInProgressLabel,
-                      style: TextStyle(color: theme.colorScheme.primary),
+                      // Live state speaks flame (v9 status grammar) …
+                      style: TextStyle(color: StudioColors.tomato),
                     ),
                   )
                 else if (status == _SizeStatus.replay)
-                  Text(
+                  const Text(
                     statusCompletedLabel,
-                    style: TextStyle(color: theme.colorScheme.tertiary),
+                    // … while a resting Completed sits muted.
+                    style: TextStyle(color: StudioColors.mutedInk),
                   ),
               ],
             ),

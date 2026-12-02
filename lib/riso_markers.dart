@@ -115,9 +115,32 @@ class _FamilyPiecePainter extends CustomPainter {
       old.rotationDegrees != rotationDegrees;
 }
 
-/// "Done" — the last piece, clicked in: a tomato piece sticker with a cream
-/// rim and the structure-dark print shadow, tilted like it was slapped on.
-/// Sits on a card's top-right corner, hanging slightly over the edge.
+/// The clicked-in piece, sans semantics: a flame piece with the pale halo
+/// and a thin espresso print line (v9 `.donesticker`), tilted like it was
+/// slapped on. [DonePieceSticker] and the completion card's journey pickup
+/// share this one recipe so the two cannot drift apart.
+class StickerPiece extends StatelessWidget {
+  const StickerPiece({super.key, this.size = 44});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return FamilyPiece(
+      size: size,
+      fill: StudioColors.tomato,
+      outline: StudioColors.onTomato,
+      stroke: StudioColors.structureInk,
+      strokeWidth: 2.2,
+      rotationDegrees: 8,
+    );
+  }
+}
+
+/// "Done" — the [StickerPiece] with its status label. Sits on a card's
+/// top-right corner, hanging slightly over the edge. The old
+/// displaced-copy shadow retired with the vintage lock — the halo alone
+/// lifts it off the photo.
 class DonePieceSticker extends StatelessWidget {
   const DonePieceSticker({super.key, this.size = 44});
 
@@ -132,47 +155,17 @@ class DonePieceSticker extends StatelessWidget {
       label: statusCompletedLabel,
       child: SizedBox.square(
         dimension: size,
-        child: CustomPaint(
-          painter: _StickerShadowPainter(),
-          child: const FamilyPiece(
-            size: 44,
-            fill: StudioColors.tomato,
-            outline: StudioColors.card,
-            strokeWidth: 1.4,
-            rotationDegrees: 8,
-          ),
-        ),
+        child: StickerPiece(size: size),
       ),
     );
   }
 }
 
-/// The sticker's hard offset shadow, in structure-dark — painted as a
-/// second, displaced copy of the same piece under the sticker.
-class _StickerShadowPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..save()
-      ..translate(2.5, 3)
-      ..scale(size.shortestSide / 48)
-      ..translate(24, 24)
-      ..rotate(8 * math.pi / 180)
-      ..translate(-24, -24)
-      ..drawPath(
-        familyPiecePath(),
-        Paint()..color = StudioColors.structureDark,
-      )
-      ..restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 /// "Ongoing" — a cream pill with an open (stroked) piece and the percent,
-/// both in tomato; structure-ink border and mini offset shadow. Sits on a
-/// card's bottom-right corner, inside the photo.
+/// both in flame (v9 `.pctpill`): borderless, floating on a small
+/// translucent shadow — chunky borders are menu chrome, and this pill
+/// lives on the art. Sits on a card's bottom-right corner, inside the
+/// photo.
 class ProgressPiecePill extends StatelessWidget {
   const ProgressPiecePill({super.key, required this.percent});
 
@@ -187,18 +180,12 @@ class ProgressPiecePill extends StatelessWidget {
       // The visual % must not merge into the label (e2e matches it exactly).
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 3, 9, 3),
+        padding: const EdgeInsets.fromLTRB(7, 4, 10, 4),
         decoration: const BoxDecoration(
           color: StudioColors.card,
           borderRadius: BorderRadius.all(Radius.circular(999)),
-          border: Border.fromBorderSide(
-            BorderSide(color: StudioColors.structureInk, width: 2),
-          ),
           boxShadow: [
-            BoxShadow(
-              color: StudioColors.structureInk,
-              offset: Offset(2.5, 3),
-            ),
+            BoxShadow(color: StudioColors.warmShadow, offset: Offset(1, 2)),
           ],
         ),
         child: Row(

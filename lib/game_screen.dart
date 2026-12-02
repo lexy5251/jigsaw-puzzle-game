@@ -262,7 +262,9 @@ class _GameScreenState extends State<GameScreen> {
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: 2,
-                  color: StudioColors.structureDark,
+                  // A resting section label, not live state — muted, so
+                  // flame stays the menu's action voice.
+                  color: StudioColors.mutedInk,
                 ),
               ),
               const SizedBox(height: 10),
@@ -347,9 +349,11 @@ class _GameScreenState extends State<GameScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Keep going'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Start over'),
+          ButtonShadow(
+            child: FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Start over'),
+            ),
           ),
         ],
       ),
@@ -649,14 +653,6 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // The counter honors enlarged text up to the shared cap, then clamps:
-    // with the two action buttons beside it the title slot is fixed-width,
-    // and the tested width/scale matrix proves 2x is the widest that fits.
-    final titleScaler = MediaQuery.textScalerOf(
-      context,
-    ).clamp(maxScaleFactor: _titleMaxTextScale);
-    final counterHeight =
-        19 + titleScaler.scale(16) * 1.1 + titleScaler.scale(9) * 1.1;
     return Stack(
       children: [
         // System back with the menu open must close the menu, not leave
@@ -677,10 +673,10 @@ class _GameScreenState extends State<GameScreen> {
             child: Scaffold(
               // Constant tooltips and button texts double as semantics
               // labels for e2e tests.
+              // Default toolbar height: the one-line counter pill tops out
+              // at ~49px even at the 2x text-scale clamp, inside the 56px
+              // default — no override needed.
               appBar: AppBar(
-                toolbarHeight: counterHeight > kToolbarHeight
-                    ? counterHeight
-                    : kToolbarHeight,
                 // The counter pill carries its own visual padding, and the
                 // tools pill leaves the title slot tight on narrow
                 // screens — default title spacing would only shrink the
@@ -761,91 +757,64 @@ class _GameScreenState extends State<GameScreen> {
   }
 }
 
-/// The placed-piece counter dressed as the painter's palette (mockup:
-/// "the counter is a palette") — a linen daub with paint dots in the corner.
+/// Below this width the counter drops its PIECES word so the numbers keep
+/// their size between the back button and the tools pill (the 320-width
+/// legibility matrix). Shared with palette_counter_test.
+const compactCounterWidth = 360.0;
+
+/// The placed-piece counter as the v9 `.ppill`: one small-caps line on a
+/// bordered card, the placed number speaking flame (the palette-daub
+/// counter retired with the vintage lock).
 class _PaletteCounter extends StatelessWidget {
   const _PaletteCounter({required this.placed, required this.total});
 
   final int placed;
   final int total;
 
-  /// The four studio paint colors, as on the mockup's palette.
-  static const _paintDots = [
-    Color(0xFFC06A45),
-    Color(0xFF7B8456),
-    Color(0xFFD9A33F),
-    Color(0xFFD79B86),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < compactCounterWidth;
     return Semantics(
       label: '$placed of $total pieces placed',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        margin: const EdgeInsets.only(left: 8),
+        // Trimmed tight: every horizontal pixel here is scale the numbers
+        // keep at 320 width (the ≥12px legibility floor).
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: const BoxDecoration(
           color: StudioColors.card,
-          // Uneven ellipses make the chip read as a palette-shaped daub.
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.elliptical(26, 20),
-            topRight: Radius.elliptical(20, 26),
-            bottomLeft: Radius.elliptical(22, 24),
-            bottomRight: Radius.elliptical(28, 18),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          border: Border.fromBorderSide(
+            BorderSide(color: StudioColors.structureInk, width: 2),
           ),
-          boxShadow: [_appBarCardShadow],
+          boxShadow: [PaintedCard.groundShadow],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final color in _paintDots)
-                  Container(
-                    width: 5,
-                    height: 5,
-                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '$placed / $total',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                height: 1.1,
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: '$placed',
+                style: const TextStyle(color: StudioColors.tomato),
               ),
-            ),
-            Text(
-              'pieces placed',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 9,
-                height: 1.1,
-              ),
-            ),
-          ],
+              TextSpan(text: ' / $total${compact ? '' : ' PIECES'}'),
+            ],
+          ),
+          maxLines: 1,
+          style: const TextStyle(
+            fontFamily: 'Nunito',
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+            height: 1.2,
+            color: StudioColors.ink,
+          ),
         ),
       ),
     );
   }
 }
 
-/// The soft warm lift shared by the app bar's two floating cards — the
-/// palette counter and the tools pill. One source so the deliberately
-/// matched surfaces cannot drift apart.
-const _appBarCardShadow = BoxShadow(
-  color: StudioColors.warmShadow,
-  offset: Offset(0, 3),
-  blurRadius: 10,
-  spreadRadius: -5,
-);
 
 /// One cream pill holds every play tool (the genre leaders' layout,
 /// owner's pick over buttons by the tray): piece tools left of the
@@ -873,10 +842,15 @@ class _ToolsPill extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 2),
+        // Same card recipe as the counter pill (v9 `.ppill`/`.tools`: the
+        // deliberately matched pair shares the groundShadow lift).
         decoration: const BoxDecoration(
           color: StudioColors.card,
-          borderRadius: BorderRadius.all(Radius.circular(24)),
-          boxShadow: [_appBarCardShadow],
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          border: Border.fromBorderSide(
+            BorderSide(color: StudioColors.structureInk, width: 2),
+          ),
+          boxShadow: [PaintedCard.groundShadow],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -985,7 +959,7 @@ class _BoardColorSwatch extends StatelessWidget {
   Widget build(BuildContext context) {
     // The check must read on any fill, so pick ink or cream by luminance.
     final checkColor = option.background.computeLuminance() < 0.35
-        ? StudioColors.onTerracotta
+        ? StudioColors.onTomato
         : StudioColors.ink;
     return Semantics(
       button: true,

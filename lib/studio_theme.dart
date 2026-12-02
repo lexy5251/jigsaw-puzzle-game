@@ -1,8 +1,9 @@
-// The approved "riso chrome" look (owner-locked 2026-11-14, built out through
-// mock rounds v17–v26b; palette doc: docs/ui-theme-colors.md, icon reference:
-// docs/design/icon-set-final.png). This file is the single source of truth for
-// its tokens; screens read colors via Theme.of(context) and Flame code uses
-// StudioColors directly.
+// The approved "vintage" look (owner-locked 2026-11-30, visual contract:
+// vintage-all-pages-v9.html; palette doc: docs/ui-theme-colors.md). One
+// espresso ink carries borders, shadows and text; flame is the only chrome
+// color. This file is the single source of truth for its tokens; screens
+// read colors via Theme.of(context) and Flame code uses StudioColors
+// directly.
 
 import 'package:flutter/material.dart';
 
@@ -14,92 +15,89 @@ import 'riso_icons.dart';
 const statusInProgressLabel = 'In progress';
 const statusCompletedLabel = 'Completed';
 
-/// Design tokens. Hex values come from the locked v17 riso palette
-/// (docs/ui-theme-colors.md) and must stay in sync with it.
-abstract final class StudioColors {
-  /// THE structure ink: borders, hard offset shadows, big titles, doodles.
-  /// Owner-locked electric violet; the official fallback is cobalt
-  /// 0xFF2B4ECB (with [structureDark] 0xFF223FA6) — swapping these two
-  /// constants is the entire violet→cobalt change.
-  static const structureInk = Color(0xFF7A4BFF);
+/// Corner rounding of every flame button (v9 `.btn`). The theme's button
+/// shape, [ButtonShadow] and the hero cards' compact shadow all read this
+/// one value — if they drift apart the hard shadow peeks past the corners.
+const buttonCornerRadius = Radius.circular(13);
 
-  /// Darker structure shade for small-caps labels (eyebrows, section
-  /// kickers) and "Completed" status words.
-  static const structureDark = Color(0xFF5A34D6);
+/// The flame small-caps eyebrow (v9 `.eyebrow`) — one recipe for every
+/// kicker (TODAY'S CHALLENGE, FINISHED, BONUS PUZZLE, SCENE N …) so the
+/// letterspacing cannot drift per call site.
+TextStyle? eyebrowTextStyle(ThemeData theme) =>
+    theme.textTheme.labelSmall?.copyWith(
+      color: StudioColors.tomato,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.6,
+    );
+
+/// Design tokens. Hex values come from the locked v9 vintage contract and
+/// must stay in sync with docs/ui-theme-colors.md.
+abstract final class StudioColors {
+  /// THE one ink: borders, hard offset shadows, titles, body text, icons,
+  /// doodles. Espresso — v9's one-ink rule (the violet riso ink retired
+  /// with the 11-30 vintage lock).
+  static const structureInk = Color(0xFF3A2E28);
 
   /// Cream page background the whole app sits on.
-  static const ground = Color(0xFFF6EEDF);
+  static const ground = Color(0xFFF2E6CB);
 
   /// Card / hero fill, a half-step lighter than the ground.
-  static const card = Color(0xFFFDF8EC);
+  static const card = Color(0xFFFFFAF0);
 
   /// Hard sticker shadow under cards — same ink as the border, zero blur
-  /// (rule 2 of the dials: border + shadow in ONE ink = printed shape).
-  /// NEVER use with a blurRadius: an opaque ink under blur reads as a
-  /// saturated glow — blurred surfaces take [warmShadow].
+  /// (border + shadow in ONE ink = printed shape). NEVER use with a
+  /// blurRadius: an opaque ink under blur reads as a saturated glow —
+  /// blurred surfaces take [warmShadow].
   static const cardShadow = structureInk;
 
-  /// The translucent warm shadow for the few surfaces that legitimately
-  /// keep a soft BLURRED shadow (gameplay chrome, the completion card's
-  /// float) — these sit outside the sticker system by the board-calm gate.
-  static const warmShadow = Color(0x5928190A);
+  /// The translucent espresso shadow for the few surfaces that legitimately
+  /// keep a soft BLURRED shadow (loose gameplay pieces, menus) — these sit
+  /// outside the sticker system by the board-calm gate.
+  static const warmShadow = Color(0x4D3A2E28);
 
-  /// Near-black text ink for titles, names and body. Never structure ink.
-  static const ink = Color(0xFF26231C);
+  /// Text ink — the same espresso as the structure ink (one-ink rule).
+  static const ink = structureInk;
 
-  /// Secondary text (counts, captions, inactive labels).
-  static const mutedInk = Color(0xFF6B6657);
+  /// Secondary text (counts, captions, inactive labels, resting status
+  /// words like an unselected "Completed").
+  static const mutedInk = Color(0xFF7A6A5C);
 
-  /// Action color — Play/Begin buttons, active-tab underline, streak-filled
-  /// pieces, "In progress" words. ACTIONS AND PROGRESS ONLY.
-  static const tomato = Color(0xFFE34A33);
+  /// The one chrome color — flame. Play/Begin buttons, active controls,
+  /// streak-filled pieces, "In progress" words, the story trail. ACTIONS,
+  /// PROGRESS AND LIVE STATE ONLY.
+  static const tomato = Color(0xFFCD4F2D);
 
-  /// Same-hue press shadow under tomato buttons.
-  static const tomatoPress = Color(0xFFB23420);
+  /// Darker flame for flame-on-flame detail (the gift bow's knot).
+  static const tomatoDark = Color(0xFF9C3D1E);
 
   /// Text/icons on tomato.
-  static const onTomato = Color(0xFFFFF7EC);
+  static const onTomato = Color(0xFFFDF6E8);
 
-  /// The one "slipped ink" accent: big-title misprint shadow only.
-  static const salmon = Color(0xFFEFA08E);
+  /// Dusty rose — the big-title accent word only (v9 gallery headline).
+  static const rose = Color(0xFFBD6564);
 
-  /// Warm blush fill for selected chip/control states (v26b tray-row pick).
-  static const chip = Color(0xFFF8E3DE);
+  /// Recessed control fill: slider tracks and the OFF side of toggles.
+  static const track = Color(0xFFD9CBA6);
 
-  // ---- migration aliases (old studio roles → riso values). Call sites
-  // move to the named riso tokens as each page is restyled; these keep the
-  // in-between states compiling with sane colors.
+  /// The warm scrim hue behind modal moments (completion blur, the size
+  /// sheet's dim) — always applied with an alpha, never opaque.
+  static const scrim = Color(0xFF937B52);
 
-  /// Old primary accent slot — now the tomato action ink.
-  static const terracotta = tomato;
+  // ---- gameplay surfaces. The board and tray stay quiet warm neutrals so
+  // the chrome never competes with the puzzle (owner's board-calm gate).
 
-  /// Text/icons on the primary accent.
-  static const onTerracotta = onTomato;
-
-  /// Old secondary accent (story trail, gift CTA) — structure ink now owns
-  /// the decorative uses; action uses are being moved to tomato per page.
-  static const moss = structureInk;
-
-  /// Old tertiary accent (completed states) — completed is structure-dark
-  /// in the riso chrome.
-  static const sunflower = structureDark;
-
-  // ---- gameplay surfaces: deliberately UNCHANGED. The board and tray stay
-  // quiet warm neutrals so the riso chrome never competes with the puzzle
-  // (owner's board-calm gate).
-
-  /// Flame board backdrop — the classic warm tan.
+  /// Flame board backdrop — the classic warm tan (unchanged across skins).
   static const board = Color(0xFFE7DABD);
 
-  /// Board outline stroke on light backdrops (warm near-black at ~35%).
-  static const boardOutline = Color(0x59423528);
+  /// Board outline stroke on light backdrops (espresso at ~35%).
+  static const boardOutline = Color(0x593A2E28);
 
-  /// Board outline for dark backdrops — cream at the same ~35%.
-  static const boardOutlineOnDark = Color(0x59FDF8EC);
+  /// Board outline for dark backdrops — card cream at the same ~35%.
+  static const boardOutlineOnDark = Color(0x59FFFAF0);
 
-  /// Piece tray wood; keeps a hint of translucency so dragged pieces
+  /// Piece tray band; keeps a hint of translucency so dragged pieces
   /// passing under its edge stay faintly visible.
-  static const tray = Color(0xF2E0CFA9);
+  static const tray = Color(0xF2ECDFC0);
 }
 
 /// One selectable board backdrop. Dark fills need their own outline color:
@@ -177,7 +175,7 @@ BoardColorOption boardColorOptionFor(String id) => boardColorOptions
 
 /// Per-category personality: only two things change per category — the
 /// accent and its tint. One table over the shared theme, never eight themes.
-/// Under the riso chrome these color only small in-page touches (mascot
+/// Under the vintage chrome these color only small in-page touches (mascot
 /// motifs); cards sit plain on the ground.
 class StudioCategoryStyle {
   const StudioCategoryStyle({required this.accent, required this.tint});
@@ -239,12 +237,12 @@ StudioCategoryStyle categoryStyleFor(String categoryId) =>
     studioCategoryStyles[categoryId] ??
     const StudioCategoryStyle(
       accent: StudioColors.tomato,
-      tint: StudioColors.chip,
+      tint: StudioColors.onTomato,
     );
 
-/// The app-wide theme: cream ground, violet structure, tomato actions.
-/// Rokkitt (the shippable Rockwell cousin) carries headings and card names,
-/// Nunito carries everything else.
+/// The app-wide theme: cream ground, one espresso ink, flame actions.
+/// Rokkitt carries headings, titles and button words (always w800 in the
+/// vintage voice), Nunito carries everything else.
 ThemeData studioTheme() {
   final scheme =
       ColorScheme.fromSeed(
@@ -254,20 +252,13 @@ ThemeData studioTheme() {
         primary: StudioColors.tomato,
         onPrimary: StudioColors.onTomato,
         secondary: StudioColors.structureInk,
-        tertiary: StudioColors.structureDark,
+        tertiary: StudioColors.rose,
         surface: StudioColors.card,
         onSurface: StudioColors.ink,
-        surfaceContainerHighest: StudioColors.chip,
+        surfaceContainerHighest: StudioColors.track,
       );
 
   final base = ThemeData(colorScheme: scheme, fontFamily: 'Nunito');
-  // Inactive nav/tab items: the muted text ink, one value for icons and
-  // labels alike so the pieces can't drift apart. Active items are TEXT ink
-  // with the tomato underline/icon doing the "on" work (the nav grammar).
-  Color navItemColor(Set<WidgetState> states) =>
-      states.contains(WidgetState.selected)
-      ? StudioColors.ink
-      : StudioColors.mutedInk;
   final textTheme = base.textTheme
       .apply(bodyColor: StudioColors.ink, displayColor: StudioColors.ink)
       .copyWith(
@@ -281,17 +272,17 @@ ThemeData studioTheme() {
         ),
         titleLarge: base.textTheme.titleLarge?.copyWith(
           fontFamily: 'Rokkitt',
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           color: StudioColors.ink,
         ),
         titleMedium: base.textTheme.titleMedium?.copyWith(
           fontFamily: 'Rokkitt',
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           color: StudioColors.ink,
         ),
         titleSmall: base.textTheme.titleSmall?.copyWith(
           fontFamily: 'Rokkitt',
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           color: StudioColors.ink,
         ),
       );
@@ -299,10 +290,27 @@ ThemeData studioTheme() {
   return base.copyWith(
     scaffoldBackgroundColor: StudioColors.ground,
     textTheme: textTheme,
-    // Every BackButton app-wide draws the hand-bent arrow instead of the
-    // Material glyph (tests still find.byType(BackButton)).
+    // Every BackButton app-wide draws the v9 boxed arrow — a small card
+    // with the ink border and a hard 2,2 shadow (tests still
+    // find.byType(BackButton)). Ink, not Container: the IconButton paints
+    // its pressed/ripple overlay beneath its child, so an opaque box would
+    // swallow all tap feedback.
     actionIconTheme: ActionIconThemeData(
-      backButtonIconBuilder: (context) => const RisoIcon(RisoGlyph.back),
+      backButtonIconBuilder: (context) => Ink(
+        width: 38,
+        height: 38,
+        decoration: const BoxDecoration(
+          color: StudioColors.card,
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          border: Border.fromBorderSide(
+            BorderSide(color: StudioColors.structureInk, width: 2),
+          ),
+          boxShadow: [
+            BoxShadow(color: StudioColors.cardShadow, offset: Offset(2, 2)),
+          ],
+        ),
+        child: const Center(child: RisoIcon(RisoGlyph.back)),
+      ),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: StudioColors.ground,
@@ -311,77 +319,159 @@ ThemeData studioTheme() {
       scrolledUnderElevation: 0,
       centerTitle: true,
     ),
-    cardTheme: CardThemeData(
-      color: StudioColors.card,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    ),
+    // No cardTheme / bottomSheetTheme: PaintedCard replaced Card outright,
+    // and the one bottom sheet (the size picker) paints its own floating
+    // card over a transparent route — themed blocks here would style
+    // invisible surfaces.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: StudioColors.tomato,
         foregroundColor: StudioColors.onTomato,
-        // Rounded rectangle, not a stadium — the mock's button shape; the
-        // same-hue press shadow is painted by the sticker surfaces.
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        // The v9 button: flame fill inside the ink border; the hard press
+        // shadow under it is painted by [ButtonShadow] call sites.
+        side: const BorderSide(color: StudioColors.structureInk, width: 2.5),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(buttonCornerRadius),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         textStyle: const TextStyle(
-          fontFamily: 'Nunito',
+          fontFamily: 'Rokkitt',
           fontWeight: FontWeight.w800,
           fontSize: 15,
         ),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: StudioColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    // The v9 recessed controls: flame fill in an ink-rimmed tan track,
+    // cream knob (settings sliders and every switch).
+    sliderTheme: const SliderThemeData(
+      trackHeight: 7,
+      activeTrackColor: StudioColors.tomato,
+      inactiveTrackColor: StudioColors.track,
+      thumbColor: StudioColors.card,
+      trackShape: VintageSliderTrackShape(),
+      thumbShape: VintageSliderThumbShape(),
     ),
-    // Top tabs (My Puzzles): active word in text ink over a tomato
-    // underline, the rest muted, no hairline divider on the wallpaper.
+    switchTheme: SwitchThemeData(
+      thumbColor: const WidgetStatePropertyAll(StudioColors.card),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? StudioColors.tomato
+            : StudioColors.track,
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(
+        StudioColors.structureInk,
+      ),
+      trackOutlineWidth: const WidgetStatePropertyAll(2),
+    ),
+    // Top tabs (My Puzzles): the live tab speaks flame — word and underline
+    // both — the rest sit muted on the cream, no hairline divider.
     tabBarTheme: TabBarThemeData(
-      labelColor: StudioColors.ink,
+      labelColor: StudioColors.tomato,
       indicatorColor: StudioColors.tomato,
       unselectedLabelColor: StudioColors.mutedInk,
       dividerColor: Colors.transparent,
       labelStyle: const TextStyle(
         fontFamily: 'Nunito',
-        fontSize: 14,
+        fontSize: 12,
         fontWeight: FontWeight.w800,
+        letterSpacing: 1.2,
       ),
       unselectedLabelStyle: const TextStyle(
         fontFamily: 'Nunito',
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-    // Bottom nav: items sit straight on the cream, no indicator pill — the
-    // active item is the tomato-filled piece icon + ink label (home_shell
-    // paints the underline), inactive ones in muted ink.
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: StudioColors.ground,
-      elevation: 0,
-      indicatorColor: Colors.transparent,
-      indicatorShape: const StadiumBorder(),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(color: navItemColor(states)),
-      ),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => TextStyle(
-          fontFamily: 'Nunito',
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.1,
-          color: navItemColor(states),
-          // The active-tab grammar: a tomato underline under the word.
-          decoration: states.contains(WidgetState.selected)
-              ? TextDecoration.underline
-              : TextDecoration.none,
-          decorationColor: StudioColors.tomato,
-          decorationThickness: 2.5,
-        ),
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.2,
       ),
     ),
   );
+}
+
+/// The v9 slider track: the stock rounded track plus the 2px espresso rim
+/// around the whole groove (`.track`'s border) — a recessed control, not a
+/// floating bar.
+class VintageSliderTrackShape extends RoundedRectSliderTrackShape {
+  const VintageSliderTrackShape();
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 2,
+  }) {
+    super.paint(
+      context,
+      offset,
+      parentBox: parentBox,
+      sliderTheme: sliderTheme,
+      enableAnimation: enableAnimation,
+      textDirection: textDirection,
+      thumbCenter: thumbCenter,
+      secondaryOffset: secondaryOffset,
+      isDiscrete: isDiscrete,
+      isEnabled: isEnabled,
+      // The active side must not bulge past the rim.
+      additionalActiveTrackHeight: 0,
+    );
+    final rect = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    context.canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = StudioColors.structureInk,
+    );
+  }
+}
+
+/// The v9 slider knob: a cream disc with its own 2px espresso rim
+/// (`.track .knob`).
+class VintageSliderThumbShape extends SliderComponentShape {
+  const VintageSliderThumbShape({this.radius = 10});
+
+  final double radius;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      Size.fromRadius(radius);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    context.canvas
+      ..drawCircle(center, radius, Paint()..color = StudioColors.card)
+      ..drawCircle(
+        center,
+        radius - 1,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = StudioColors.structureInk,
+      );
+  }
 }

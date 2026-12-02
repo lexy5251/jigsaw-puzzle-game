@@ -1,15 +1,16 @@
-// The sticker material of the riso chrome (docs/ui-theme-colors.md, icon
-// reference docs/design/icon-set-final.png): cards are printed stickers — a
-// structure-ink border with a hard SAME-ink offset shadow, zero blur (a
-// different-color or blurred shadow reads as error, not print). Torn-paper
-// edges retired with the chrome swap (v17 ruling supersedes UI-5).
+// The sticker material of the vintage chrome (contract:
+// vintage-all-pages-v9.html; palette doc: docs/ui-theme-colors.md): cards
+// are printed stickers — an espresso border with a hard SAME-ink offset
+// shadow, zero blur (a different-color or blurred shadow reads as error,
+// not print). Chunky borders are menu chrome only; pieces stay borderless
+// and the play board stays quiet.
 
 import 'package:flutter/material.dart';
 
 import 'studio_theme.dart';
 
-/// A card printed as a sticker: card fill, structure-ink border, hard
-/// same-ink offset shadow. Replaces [Card] on Studio screens.
+/// A card printed as a sticker: card fill, espresso border, hard same-ink
+/// offset shadow. Replaces [Card] on Studio screens.
 class PaintedCard extends StatelessWidget {
   const PaintedCard({
     super.key,
@@ -20,15 +21,23 @@ class PaintedCard extends StatelessWidget {
     required this.child,
   });
 
-  /// The standard sticker shadow (mock `.riso`: 5px 6px, no blur).
+  /// The standard sticker shadow (v9 `.card`: 3px 4px, no blur).
   static const softShadow = BoxShadow(
     color: StudioColors.cardShadow,
-    offset: Offset(5, 6),
+    offset: Offset(3, 4),
   );
 
   /// A step smaller, for grid-size tiles where the full offset reads
-  /// oversized (mock photo cards: 4px 5px).
+  /// oversized (v9 `.pz` photo tiles: 2px 3px).
   static const groundShadow = BoxShadow(
+    color: StudioColors.cardShadow,
+    offset: Offset(2, 3),
+  );
+
+  /// The deepest sticker shadow in the app (v9 sheet/`.ncard`: 4px 5px) —
+  /// for the two surfaces that cover the board: the floating size sheet
+  /// and the completion card.
+  static const floatShadow = BoxShadow(
     color: StudioColors.cardShadow,
     offset: Offset(4, 5),
   );
@@ -37,7 +46,7 @@ class PaintedCard extends StatelessWidget {
   static const borderWidth = 2.5;
 
   /// Corner rounding shared by every sticker card.
-  static const cornerRadius = Radius.circular(16);
+  static const cornerRadius = Radius.circular(17);
 
   /// Fill color; defaults to the theme's card surface.
   final Color? color;
@@ -73,11 +82,38 @@ class PaintedCard extends StatelessWidget {
   }
 }
 
-/// Artwork in its frame: a structure-ink border hugging a rounded clip
-/// (mock `.img-frame`: 2.5px border, radius 12, no shadow of its own —
+/// The hard press shadow under a flame button (v9 `.btn`: 0,4 ink, zero
+/// blur; compact buttons pass a shallower [offset]). Wrap a [FilledButton]
+/// in this — the button itself stays a plain FilledButton so tests and
+/// semantics are untouched. Rounded to [buttonCornerRadius], same as the
+/// theme's button shape, so the shadow can never peek past the corners.
+class ButtonShadow extends StatelessWidget {
+  const ButtonShadow({super.key, this.offset = const Offset(0, 4), required this.child});
+
+  final Offset offset;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(buttonCornerRadius),
+        boxShadow: [BoxShadow(color: StudioColors.cardShadow, offset: offset)],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Artwork in its frame: an espresso border hugging a rounded clip
+/// (v9 framed photos: 2.5px border, radius 12, no shadow of its own —
 /// the card underneath carries the shadow). Wrap the image in this.
 class FramedArt extends StatelessWidget {
   const FramedArt({super.key, required this.child});
+
+  /// Corner rounding of framed artwork (one step tighter than the photo
+  /// tiles' outer radius).
+  static const cornerRadius = Radius.circular(12);
 
   final Widget child;
 
@@ -86,14 +122,14 @@ class FramedArt extends StatelessWidget {
     return Container(
       // Foreground so the border overlaps the artwork's edge pixels.
       foregroundDecoration: BoxDecoration(
-        borderRadius: const BorderRadius.all(TiltedPhotoCard.cornerRadius),
+        borderRadius: const BorderRadius.all(cornerRadius),
         border: Border.all(
           color: StudioColors.structureInk,
           width: PaintedCard.borderWidth,
         ),
       ),
       child: ClipRRect(
-        borderRadius: const BorderRadius.all(TiltedPhotoCard.cornerRadius),
+        borderRadius: const BorderRadius.all(cornerRadius),
         child: child,
       ),
     );
@@ -157,8 +193,8 @@ const photoGridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
 );
 
 /// A catalog photo as a sticker card: straight rounded edges (the tilt
-/// retired with the riso chrome — owner's v19→v20 "no tilt" ruling), a
-/// structure-ink border with the hard offset shadow, and no visible title
+/// retired with the riso chrome — owner's v19→v20 "no tilt" ruling), an
+/// espresso border with the hard offset shadow, and no visible title
 /// (names live on in the semantics label). Shared by the home grid
 /// and My Puzzles so the two grids cannot drift apart.
 class TiltedPhotoCard extends StatelessWidget {
@@ -172,8 +208,8 @@ class TiltedPhotoCard extends StatelessWidget {
     this.cornerMarker,
   });
 
-  /// Corner rounding of the photo card.
-  static const cornerRadius = Radius.circular(12);
+  /// Corner rounding of the photo card (v9 `.pz`: 13).
+  static const cornerRadius = Radius.circular(13);
 
   /// Decode width for every photo thumbnail surface. The ImageCache keys
   /// on this value, so all surfaces (and the preview harnesses' warm-up)
@@ -271,89 +307,61 @@ class TiltedPhotoCard extends StatelessWidget {
   }
 }
 
-/// A page's big title in the riso voice: chunky Rokkitt in structure ink
-/// with the one allowed salmon "misprint" shadow (dial rule 2 — the
-/// misprint lives on big titles only; everything else gets same-ink
-/// offset shadows).
+/// A page's big title in the vintage voice: chunky Rokkitt in the one
+/// espresso ink. The misprint shadow retired with the riso chrome; the only
+/// flourish left is [accent] — a trailing run painted dusty rose, used by
+/// the gallery headline alone.
 class RisoPageTitle extends StatelessWidget {
-  const RisoPageTitle(this.text, {super.key, this.fontSize = 30});
+  const RisoPageTitle(this.text, {super.key, this.fontSize = 20, this.accent});
 
   final String text;
   final double fontSize;
 
+  /// Optional trailing part of [text] rendered in rose (v9 headline:
+  /// "Choose a [puzzle]"). Must be a suffix of [text]; anything else
+  /// falls back to the plain one-ink title.
+  final String? accent;
+
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontFamily: 'Rokkitt',
-        fontWeight: FontWeight.w800,
-        fontSize: fontSize,
-        height: 1.1,
-        color: StudioColors.structureInk,
-        letterSpacing: 0.5,
-        shadows: const [
-          Shadow(offset: Offset(3, 3), color: StudioColors.salmon),
+    final style = TextStyle(
+      fontFamily: 'Rokkitt',
+      fontWeight: FontWeight.w800,
+      fontSize: fontSize,
+      height: 1.1,
+      color: StudioColors.ink,
+    );
+    final accent = this.accent;
+    if (accent == null || !text.endsWith(accent) || text == accent) {
+      return Text(text, style: style);
+    }
+    final lead = text.substring(0, text.length - accent.length);
+    return Text.rich(
+      TextSpan(
+        text: lead,
+        children: [
+          TextSpan(
+            text: accent,
+            style: const TextStyle(color: StudioColors.rose),
+          ),
         ],
       ),
+      style: style,
     );
   }
 }
 
-/// The halftone accent beside page titles: a field of structure-ink dots
-/// fading in toward the right (dial rule 1 — the dots live ONLY beside
-/// titles, never behind image grids).
-class HalftoneDots extends StatelessWidget {
-  const HalftoneDots({super.key, this.height = 34});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: height,
-        child: const CustomPaint(painter: _HalftoneDotsPainter()),
-      ),
-    );
-  }
-}
-
-class _HalftoneDotsPainter extends CustomPainter {
-  const _HalftoneDotsPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const spacing = 10.0;
-    const radius = 1.7;
-    final paint = Paint();
-    for (var x = size.width - spacing / 2; x > 0; x -= spacing) {
-      // Fade out leftward, toward the title.
-      final strength = (x / size.width).clamp(0.0, 1.0);
-      if (strength < 0.15) {
-        continue;
-      }
-      paint.color = StudioColors.structureInk.withValues(alpha: strength);
-      for (var y = spacing / 2; y < size.height; y += spacing) {
-        canvas.drawCircle(Offset(x, y), radius, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// The shared page app bar: the big riso title on the left (after an
-/// optional [titlePrefix] like a category mascot) with the halftone accent
-/// filling the rest of the row. Accessibility text sizes scale the title
-/// freely; the FittedBox only shrinks it once it would burst the bar, so
-/// large-text users keep as much growth as the width allows.
+/// The shared page app bar: the vintage title on the left (after an
+/// optional [titlePrefix] like a category mascot). Accessibility text sizes
+/// scale the title freely; the FittedBox only shrinks it once it would
+/// burst the bar, so large-text users keep as much growth as the width
+/// allows.
 AppBar risoAppBar(
   String title, {
   Widget? titlePrefix,
   PreferredSizeWidget? bottom,
-  double fontSize = 26,
+  double fontSize = 20,
+  String? accent,
 }) {
   return AppBar(
     centerTitle: false,
@@ -365,11 +373,9 @@ AppBar risoAppBar(
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: RisoPageTitle(title, fontSize: fontSize),
+            child: RisoPageTitle(title, fontSize: fontSize, accent: accent),
           ),
         ),
-        const SizedBox(width: 12),
-        const Expanded(child: HalftoneDots()),
       ],
     ),
     bottom: bottom,

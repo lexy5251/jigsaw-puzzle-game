@@ -10,13 +10,21 @@
 //    shadow share ONE ink, so non-rectangular shapes draw their shadow as
 //    an offset copy of their own path.
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart';
 
 import 'studio_theme.dart';
 
-/// Kraft wrapping paper for the parcel; file-local like the completion
-/// scrim hexes — nothing else in the app wraps anything.
-const kraftPaper = Color(0xFFE8D8B2);
+/// Kraft wrapping paper for the parcel (v9 `.gift` gradient ends);
+/// file-local like the completion scrim hexes — nothing else in the app
+/// wraps anything.
+const kraftPaperLight = Color(0xFFD8BB92);
+const kraftPaperDark = Color(0xFFC6A476);
+
+/// The locked slot's paper fill — a shade creamier than the card, so the
+/// dashed piece reads as paper waiting, not a finished card.
+const _slotPaper = Color(0xFFFBF4E2);
 
 /// One dotted trail segment: a lazy S-curve from the previous stop's
 /// center-bottom to the next stop's center-top, inside this painter's box.
@@ -53,9 +61,11 @@ class TrailSegmentPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final dots = segmentDots(size, fromX: fromX, toX: toX, spacing: spacing);
+    // Flame, not ink: the trail is progress, and progress speaks the one
+    // chrome color (v9 `.trail`).
     final base = Paint()
-      ..color = StudioColors.structureInk.withValues(alpha: opacity);
-    final glow = Paint()..color = StudioColors.structureInk;
+      ..color = StudioColors.tomato.withValues(alpha: opacity);
+    final glow = Paint()..color = StudioColors.tomato;
     for (var i = 0; i < dots.length; i++) {
       // Stagger: dot i owns a window of the pop timeline, finishing with a
       // 1.3x overshoot like the mock's keyframes.
@@ -120,11 +130,13 @@ class MissingPieceSlotPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final piece = pieceSlotPath(size);
     final shadowShift = size.width / 26;
+    // A whisper of a shadow (v9: espresso at 22%) — the slot is an absence,
+    // not a sticker, so it must not lift like the real cards.
     canvas.drawPath(
       piece.shift(Offset(shadowShift, shadowShift)),
-      Paint()..color = StudioColors.structureInk.withValues(alpha: 0.9),
+      Paint()..color = StudioColors.structureInk.withValues(alpha: 0.22),
     );
-    canvas.drawPath(piece, Paint()..color = StudioColors.card);
+    canvas.drawPath(piece, Paint()..color = _slotPaper);
     canvas.drawPath(
       dashPath(piece, dash: size.width / 15, gap: size.width / 19),
       Paint()
@@ -163,6 +175,24 @@ Path pieceSlotPath(Size size) {
 class TiedParcelPainter extends CustomPainter {
   const TiedParcelPainter();
 
+  /// The kraft gradient shader, cached per rect: this painter repaints
+  /// every frame of the wobble/shake/tear animations, and building an
+  /// engine shader each frame is the expensive part of the paint.
+  static Paint? _paperPaint;
+  static Rect? _paperRect;
+
+  static Paint _paperPaintFor(Rect rect) {
+    if (rect != _paperRect) {
+      _paperRect = rect;
+      _paperPaint = Paint()
+        ..shader = ui.Gradient.linear(rect.topLeft, rect.bottomRight, const [
+          kraftPaperLight,
+          kraftPaperDark,
+        ]);
+    }
+    return _paperPaint!;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width / 132;
@@ -171,33 +201,32 @@ class TiedParcelPainter extends CustomPainter {
     final shadow = Offset(4 * s, 4 * s);
     final ink = Paint()..color = StudioColors.structureInk;
     canvas.drawRRect(RRect.fromRectAndRadius(rect.shift(shadow), radius), ink);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, radius),
-      Paint()..color = kraftPaper,
-    );
+    // Kraft paper with the v9 gift's diagonal light (`.gift` gradient).
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), _paperPaintFor(rect));
     final border = Paint()
       ..color = StudioColors.structureInk
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
     canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), border);
-    // Ribbons corner to corner, clipped to the paper so the X never pokes
-    // past the rounded corners.
+    // Ribbons corner to corner in flame, clipped to the paper so the X
+    // never pokes past the rounded corners.
     canvas
       ..save()
       ..clipRRect(RRect.fromRectAndRadius(rect, radius));
     final ribbon = Paint()
-      ..color = StudioColors.structureInk.withValues(alpha: 0.85)
+      ..color = StudioColors.tomato
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 5 * s
+      ..strokeWidth = 8 * s
       ..strokeCap = StrokeCap.round;
     canvas
       ..drawLine(rect.topLeft, rect.bottomRight, ribbon)
       ..drawLine(rect.topRight, rect.bottomLeft, ribbon)
       ..restore();
-    // The bow: two loops, two tails, a knot — ported from the mock paths.
+    // The bow: two loops, two tails, a knot — the mock's geometry, shaded
+    // in the darker flame so it reads on the flame ribbon cross.
     final bow = Paint()
-      ..color = StudioColors.structureInk
+      ..color = StudioColors.tomatoDark
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4 * s
       ..strokeCap = StrokeCap.round;
@@ -232,8 +261,10 @@ class DoodadPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width / 60;
+    // Faint scenery (v9 `.doodle`): with the darker espresso ink the old
+    // 0.4 wash read as content, not background.
     final stroke = Paint()
-      ..color = StudioColors.structureInk.withValues(alpha: 0.4)
+      ..color = StudioColors.structureInk.withValues(alpha: 0.18)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round

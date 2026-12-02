@@ -389,7 +389,9 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
       },
       child: Scaffold(
         // Settings moved from a gear here to its own bottom-nav tab.
-        appBar: risoAppBar('Choose a puzzle'),
+        // The one headline-sized title in the app, with the rose accent
+        // word (v9 gallery page).
+        appBar: risoAppBar('Choose a puzzle', fontSize: 26, accent: 'puzzle'),
         // Nothing until the first status load: see [_statusLoaded]. The new
         // grid state rides the same load, so the first painted frame already
         // wears its pills and stickers — nothing pops in later.
@@ -500,8 +502,8 @@ InProgressRun? continueRunFrom(
 }
 
 /// The horizontally scrolling filter row: "All" + one chip per non-empty
-/// category. The selected chip wears the sticker treatment (owner's
-/// style-C ruling): blush fill plus the hard violet offset shadow.
+/// category. The selected chip speaks the v9 live-control grammar: flame
+/// fill plus the hard espresso offset shadow.
 class _CategoryChipRow extends StatelessWidget {
   const _CategoryChipRow({
     required this.categories,
@@ -587,7 +589,7 @@ class _FilterChip extends StatelessWidget {
         shadows: selected ? const [_selectedShadow] : const [],
       ),
       child: Material(
-        color: selected ? StudioColors.chip : StudioColors.card,
+        color: selected ? StudioColors.tomato : StudioColors.card,
         shape: const RoundedRectangleBorder(
           borderRadius: _radius,
           // Thinner than PaintedCard.borderWidth on purpose: 2.5 reads
@@ -617,7 +619,10 @@ class _FilterChip extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Text(
                   label,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: selected ? StudioColors.onTomato : StudioColors.ink,
+                  ),
                 ),
               ),
             ),

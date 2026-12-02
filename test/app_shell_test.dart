@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jigsaw_puzzle/game_screen.dart';
+import 'package:jigsaw_puzzle/home_shell.dart';
 import 'package:jigsaw_puzzle/main.dart';
 import 'package:jigsaw_puzzle/puzzle_catalog.dart';
 import 'package:jigsaw_puzzle/my_puzzles_screen.dart';
@@ -17,7 +18,7 @@ import 'test_helpers.dart';
 /// bar in main.dart would keep the whole suite green.
 void main() {
   Finder navDestination(String label) => find.descendant(
-    of: find.byType(NavigationBar),
+    of: find.byType(VintageTabBar),
     matching: find.text(label),
   );
 
@@ -33,7 +34,7 @@ void main() {
     await bootApp(tester);
 
     expect(find.byType(PuzzleSelectScreen), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(VintageTabBar), findsOneWidget);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.theme?.colorScheme.primary, studioTheme().colorScheme.primary);
   });
@@ -109,7 +110,7 @@ void main() {
     // category screens).
     await tester.tap(find.bySemanticsIdentifier('category-landscapes'));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+    expect(find.byType(VintageTabBar).hitTestable(), findsOneWidget);
 
     // Launching a puzzle pushes the game on the ROOT navigator — the one
     // route in the flow that must cover the nav bar. No other suite pins
@@ -131,11 +132,11 @@ void main() {
     await tester.pump();
 
     expect(find.byType(GameScreen), findsOneWidget);
-    expect(find.byType(NavigationBar).hitTestable(), findsNothing);
+    expect(find.byType(VintageTabBar).hitTestable(), findsNothing);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+    expect(find.byType(VintageTabBar).hitTestable(), findsOneWidget);
   });
 
   testWidgets('a collection request switches to My Puzzles, Collection tab', (
@@ -151,7 +152,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester.widget<VintageTabBar>(find.byType(VintageTabBar)).selectedIndex,
       2,
     );
     // The inner tab switched to Collection: its journey teaser is the

@@ -14,10 +14,7 @@ import 'package:jigsaw_puzzle/studio_theme.dart';
 
 void main() {
   group('risoAppBar', () {
-    testWidgets('shows the title with the dots excluded from semantics', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
+    testWidgets('shows the plain vintage title', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: studioTheme(),
@@ -25,16 +22,11 @@ void main() {
         ),
       );
       expect(find.text('Story'), findsOneWidget);
-      // The halftone accent is decoration: no semantics node of its own.
-      expect(
-        tester
-            .getSemantics(find.byType(AppBar))
-            .getSemanticsData()
-            .label,
-        isNot(contains('Halftone')),
-      );
-      expect(find.byType(HalftoneDots), findsOneWidget);
-      semantics.dispose();
+      // The halftone dot ornament retired with the vintage lock (v4 of the
+      // contract mock) — the bar is title-only, in the one espresso ink.
+      final title = tester.widget<Text>(find.text('Story'));
+      expect(title.style!.color, StudioColors.ink);
+      expect(title.style!.shadows, isNull);
     });
 
     testWidgets('survives huge text on a narrow phone without overflow', (

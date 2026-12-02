@@ -5,6 +5,7 @@
 // pushed screen.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -12,9 +13,9 @@ import 'app_settings.dart';
 import 'background_music.dart';
 import 'my_puzzles_screen.dart';
 import 'puzzle_select_screen.dart';
-import 'riso_icons.dart';
 import 'settings_screen.dart';
 import 'story_screen.dart';
+import 'studio_surfaces.dart';
 import 'studio_theme.dart';
 
 class HomeShell extends StatefulWidget {
@@ -111,12 +112,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// wire can never fall out of step when a tab is added or moved.
   List<_Tab> _tabs() => [
     _Tab(
-      destination: const NavigationDestination(
-        icon: RisoIcon(RisoGlyph.gallery),
-        selectedIcon: RisoIcon(RisoGlyph.gallery, color: StudioColors.tomato),
-        label: 'Gallery',
-        tooltip: 'Gallery tab',
-      ),
+      label: 'Gallery',
+      tooltip: 'Gallery tab',
       builder: (isActive) => PuzzleSelectScreen(
         clock: widget.clock,
         isActive: isActive,
@@ -124,12 +121,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
     ),
     _Tab(
-      destination: const NavigationDestination(
-        icon: RisoIcon(RisoGlyph.story),
-        selectedIcon: RisoIcon(RisoGlyph.story, color: StudioColors.tomato),
-        label: 'Story',
-        tooltip: 'Story tab',
-      ),
+      label: 'Story',
+      tooltip: 'Story tab',
       builder: (isActive) => StoryScreen(
         clock: widget.clock,
         isActive: isActive,
@@ -137,17 +130,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
     ),
     _Tab(
-      destination: const NavigationDestination(
-        icon: RisoIcon(RisoGlyph.piece),
-        // Active = the filled piece in tomato — the exact marker shape, so
-        // the nav speaks the same language as the card markers.
-        selectedIcon: RisoIcon(
-          RisoGlyph.pieceFilled,
-          color: StudioColors.tomato,
-        ),
-        label: 'My Puzzles',
-        tooltip: 'My Puzzles tab',
-      ),
+      label: 'My Puzzles',
+      tooltip: 'My Puzzles tab',
       builder: (isActive) => MyPuzzlesScreen(
         clock: widget.clock,
         isActive: isActive,
@@ -156,12 +140,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
     ),
     _Tab(
-      destination: const NavigationDestination(
-        icon: RisoIcon(RisoGlyph.sliders),
-        selectedIcon: RisoIcon(RisoGlyph.sliders, color: StudioColors.tomato),
-        label: 'Settings',
-        tooltip: 'Settings tab',
-      ),
+      label: 'Settings',
+      tooltip: 'Settings tab',
       builder: (_) =>
           SettingsScreen(store: widget.settingsStore, music: _music),
     ),
@@ -185,23 +165,199 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             for (final (i, tab) in tabs.indexed) tab.builder(_index == i),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: VintageTabBar(
           selectedIndex: _index,
-          onDestinationSelected: (index) => setState(() => _index = index),
-          // Constant tooltips double as unique e2e hooks: the labels alone
-          // repeat the open tab's AppBar title ('Settings' twice on screen).
-          destinations: [for (final tab in tabs) tab.destination],
+          onSelected: (index) => setState(() => _index = index),
+          items: [
+            for (final tab in tabs)
+              VintageTabItem(label: tab.label, tooltip: tab.tooltip),
+          ],
         ),
       ),
     );
   }
 }
 
-/// A bottom-nav tab: its destination chip and the screen it shows. The
-/// builder receives whether this tab is the visible one.
+/// A bottom-nav tab: its bar entry and the screen it shows. The builder
+/// receives whether this tab is the visible one.
 class _Tab {
-  const _Tab({required this.destination, required this.builder});
+  const _Tab({
+    required this.label,
+    required this.tooltip,
+    required this.builder,
+  });
 
-  final NavigationDestination destination;
+  final String label;
+  final String tooltip;
   final Widget Function(bool isActive) builder;
+}
+
+/// One entry of the [VintageTabBar]: the painted word and its constant
+/// tooltip. Tooltips double as unique e2e hooks: the labels alone repeat
+/// the open tab's AppBar title ('Settings' twice on screen).
+@immutable
+class VintageTabItem {
+  const VintageTabItem({required this.label, required this.tooltip});
+
+  final String label;
+  final String tooltip;
+}
+
+/// The v9 bottom bar: one cream sticker card holding the four tab words;
+/// the live tab is a flame pill with its own ink border. Replaces the
+/// Material NavigationBar (icons retired with the vintage lock).
+class VintageTabBar extends StatelessWidget {
+  const VintageTabBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.items,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final List<VintageTabItem> items;
+
+  static const _shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(16)),
+    side: BorderSide(
+      color: StudioColors.structureInk,
+      width: PaintedCard.borderWidth,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+        child: DecoratedBox(
+          decoration: const ShapeDecoration(
+            shape: _shape,
+            shadows: [PaintedCard.softShadow],
+          ),
+          // A real Material under the pills, not a painted Container: the
+          // pills' ink ripples render on this surface — an opaque
+          // decoration above it would hide every tap's feedback.
+          child: Material(
+            color: StudioColors.card,
+            shape: _shape,
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: Row(
+                children: [
+                  for (final (i, item) in items.indexed)
+                    Expanded(
+                      child: _TabPill(
+                        item: item,
+                        index: i,
+                        count: items.length,
+                        selected: i == selectedIndex,
+                        onTap: () => onSelected(i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabPill extends StatelessWidget {
+  const _TabPill({
+    required this.item,
+    required this.index,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final VintageTabItem item;
+  final int index;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static const _selectedPill = BoxDecoration(
+    color: StudioColors.tomato,
+    borderRadius: BorderRadius.all(Radius.circular(11)),
+    border: Border.fromBorderSide(
+      BorderSide(color: StudioColors.structureInk, width: 2),
+    ),
+  );
+
+  static const _selectedLabel = TextStyle(
+    fontFamily: 'Rokkitt',
+    fontWeight: FontWeight.w800,
+    fontSize: 12,
+    color: StudioColors.onTomato,
+  );
+
+  static const _restingLabel = TextStyle(
+    fontFamily: 'Rokkitt',
+    fontWeight: FontWeight.w800,
+    fontSize: 12,
+    color: StudioColors.ink,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    // Labels honor the user's text scale (clamped like the play counter's
+    // title); the pill grows with the line, and the FittedBox stays a
+    // WIDTH-only valve for 'My Puzzles' on narrow bars.
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 2.0);
+    final pillHeight = scaler.scale(12) * 1.5 + 18;
+    // The tap target never drops below the 48dp guideline the replaced
+    // NavigationBar guaranteed, however small the pill paints. Explicit
+    // heights, not Center-in-loose-constraints: an unbounded Center here
+    // would balloon the bar to fill the Scaffold's slot.
+    final tapHeight = math.max(48.0, pillHeight + 12);
+    return Tooltip(
+      message: item.tooltip,
+      child: Semantics(
+        // The tab role/position context the NavigationBar used to announce
+        // ('Tab 2 of 4') — the visible word and tooltip join it on the
+        // same node.
+        label: MaterialLocalizations.of(
+          context,
+        ).tabLabel(tabIndex: index + 1, tabCount: count),
+        selected: selected,
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: tapHeight,
+            child: Center(
+              // Ink, not Container: the flame fill must sit on the bar's
+              // Material, UNDER the ripple, or taps give no feedback.
+              child: Ink(
+                height: pillHeight,
+                decoration: selected ? _selectedPill : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        style: selected ? _selectedLabel : _restingLabel,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

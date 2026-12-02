@@ -69,6 +69,11 @@ void main() {
     final canvas = Canvas(recorder)..scale(3);
     final trayRect = Rect.fromLTWH(0, 0, tray.size.x, tray.size.y);
     canvas.drawRect(trayRect, Paint()..color = StudioColors.tray);
+    // The drawer's espresso top rule (v9), under the pieces like the tray's.
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, tray.size.x, 2.5),
+      Paint()..color = StudioColors.structureInk,
+    );
 
     final photoPaint = Paint()
       ..filterQuality = FilterQuality.medium
