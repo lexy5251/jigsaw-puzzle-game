@@ -106,11 +106,24 @@ Future<DailyRunSlot?> sweepDailyRun(
   DailyStreakStore streakStore = const SharedPreferencesDailyStreakStore(),
   Map<String, String>? pinnedPicks,
 }) async {
+  // The picks snapshot is read BEFORE the slot (callers in a refresh pass
+  // their own, so all the daily helpers agree on the day's painting). The
+  // order matters for the STALE-RUN delete below: it leaves no suspension
+  // point between that load and the delete, so the run the sweep judges is
+  // the run it deletes. (The unreadable-slot delete just below re-reads to
+  // close its own gap — see there.)
+  final picks = pinnedPicks ?? await streakStore.pinnedPicks();
   final slot = await loadDailyRun(store);
   if (slot == null) {
-    // An occupied-but-unreadable slot needs the delete; the exists probe
-    // is a second (cached, cheap) look at the same key.
-    if (await store.exists(dailyRunSaveKey)) {
+    // An occupied-but-unreadable slot needs the delete, but two things can
+    // make this branch wrong without care: the save store swallows a
+    // transient read error into null (a HEALTHY run reads as no-run), and a
+    // fresh run can claim the slot between the probe and the delete. So
+    // re-load right before deleting — with no await between that read and
+    // the delete — and delete only if it is STILL unreadable, so a readable
+    // (or newly-written) run is never destroyed.
+    if (await store.exists(dailyRunSaveKey) &&
+        await loadDailyRun(store) == null) {
       await store.delete(dailyRunSaveKey);
     }
     return null;
@@ -118,11 +131,6 @@ Future<DailyRunSlot?> sweepDailyRun(
   if (slot.day.compareTo(dayKey(now)) > 0) {
     return slot;
   }
-  // The pinned picks must inform the credit probe: a pinned pick that
-  // diverged from the raw seeded pick would otherwise read as "wrong
-  // painting" and delete today's own active run. Callers in a refresh
-  // pass their one loaded snapshot so all the daily helpers agree.
-  final picks = pinnedPicks ?? await streakStore.pinnedPicks();
   if (dailyRunCreditDay(slot.imageId, slot.day, now, pinnedPicks: picks) ==
       null) {
     await store.delete(dailyRunSaveKey);
@@ -142,7 +150,6 @@ Future<bool> recordDailyFinish({
   required String? startedDay,
   required DateTime now,
   DailyStreakStore streakStore = const SharedPreferencesDailyStreakStore(),
-  List<PuzzleImage> catalog = puzzleCatalog,
   Map<String, String>? pinnedPicks,
 }) async {
   await streakStore.markImagePlayed(imageId);
@@ -150,7 +157,6 @@ Future<bool> recordDailyFinish({
     imageId,
     startedDay,
     now,
-    catalog: catalog,
     pinnedPicks: pinnedPicks ?? await streakStore.pinnedPicks(),
   );
   if (day == null) {
@@ -162,8 +168,9 @@ Future<bool> recordDailyFinish({
 /// Retries the record writes of a FINISHED run left in the slot. A wedged
 /// write keeps the slot as the retry vehicle (same contract as library
 /// saves), but the slot has no Resume row anywhere — this, called from the
-/// home refresh, is its retry surface. Returns true when the slot was
-/// settled and deleted; false leaves it for the next refresh.
+/// home refresh, is its retry surface. Returns true when the run was
+/// settled (and its slot entry, if it still held that run, deleted); false
+/// leaves it for the next refresh.
 ///
 /// The streak day is re-derived by the normal credit rule (null once the
 /// grace has passed — that day is honestly lost). No completion record is
@@ -195,7 +202,20 @@ Future<bool> settleFinishedDailyRun(
     pinnedPicks: pinnedPicks,
   );
   if (settled) {
-    await saveStore.delete(dailyRunSaveKey);
+    // The record writes above are suspension points: a NEW challenge run
+    // can claim the slot while they land (Begin clears and rewrites it).
+    // Only the run that was just settled may be deleted — a fresh claimant
+    // differs in day, painting, size, or (a same-day same-size restart)
+    // finished-ness. The re-load is the last await before the delete, so no
+    // other suspension point can let the slot change between the two.
+    final current = await loadDailyRun(saveStore);
+    if (current != null &&
+        current.isFinished &&
+        current.day == slot.day &&
+        current.imageId == slot.imageId &&
+        current.size.pieceCount == slot.size.pieceCount) {
+      await saveStore.delete(dailyRunSaveKey);
+    }
   }
   return settled;
 }
@@ -218,10 +238,14 @@ Future<PuzzleImage> resolveDailyPuzzle(
   Set<String> inProgressIds = const {},
   String? activeRunImageId,
   List<PuzzleImage> catalog = puzzleCatalog,
+  Map<String, String>? pinnedPicks,
 }) async {
   final today = dayKey(now);
   final byId = {for (final image in catalog) image.id: image};
-  final pinned = (await streakStore.pinnedPicks())[today];
+  // Prefer the caller's one refresh-wide snapshot so the sweep, the settle
+  // and this resolver read the same picks (the home refresh passes it);
+  // fall back to a fresh read for standalone callers.
+  final pinned = (pinnedPicks ?? await streakStore.pinnedPicks())[today];
   if (pinned != null && byId.containsKey(pinned)) {
     return byId[pinned]!;
   }

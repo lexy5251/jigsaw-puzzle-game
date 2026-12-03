@@ -12,8 +12,12 @@ import 'test_helpers.dart';
 void main() {
   final now = DateTime(2026, 11, 6, 14);
 
-  /// The real catalog's pick for [day] — slots are stamped with their
-  /// day's actual painting, so credit-dependent cases must match it.
+  /// The catalog's seeded pick for [day] — what resolveDailyPuzzle serves
+  /// and pins when nothing is pinned or excluded. Credit no longer consults
+  /// the catalog when a day is unpinned (it trusts the run's own stamp), so
+  /// the sweep/settle fixtures could use any id here; pickFor stays only
+  /// because it reads as "the day's painting" and resolveDailyPuzzle's
+  /// golden-pick asserts genuinely need it.
   String pickFor(String day) =>
       dailyPuzzleFor(DateTime.parse('${day}T12:00:00')).id;
 
@@ -201,6 +205,66 @@ void main() {
       expect(slot?.imageId, 'pinned-not-seeded');
       expect(await store.exists(dailyRunSaveKey), isTrue);
     });
+
+    test('an UN-pinned run within grace survives (its pin was lost)', () async {
+      // Pin writes are best-effort and the picks read swallows errors into
+      // {}: a missing pin reads as "pin lost", never "wrong painting".
+      // Deleting here would erase today's own active run over a
+      // bookkeeping hiccup — before resolveDailyPuzzle's re-pin rescue
+      // (which only sees surviving slots) could restore the pin.
+      final store = await storeWithSlot(
+        slotSave(day: '2026-11-06', imageId: 'walked-not-seeded', placed: 10),
+      );
+      final slot = await sweepDailyRun(
+        store,
+        now,
+        streakStore: InMemoryDailyStreakStore(),
+      );
+      expect(slot?.imageId, 'walked-not-seeded');
+      expect(await store.exists(dailyRunSaveKey), isTrue);
+    });
+
+    test('a PRESENT pin naming another painting still deletes', () async {
+      // The honesty direction is unchanged: when the day's pick is known,
+      // a run of any other painting is not that day's challenge.
+      final streak = InMemoryDailyStreakStore();
+      await streak.pinPick('2026-11-06', 'the-days-real-pick');
+      final store = await storeWithSlot(
+        slotSave(day: '2026-11-06', imageId: 'something-else'),
+      );
+      expect(await sweepDailyRun(store, now, streakStore: streak), isNull);
+      expect(await store.exists(dailyRunSaveKey), isFalse);
+    });
+
+    test('reads the picks BEFORE the slot, so a mid-sweep claim survives',
+        () async {
+      // Pins the ordering the sweep's comment relies on: the picks read
+      // must land before the slot load, leaving no await between the load
+      // and the stale-run delete. A streak store that claims the slot
+      // during its pinnedPicks() read stands in for a Begin landing in that
+      // window. Under the correct order the claim is judged (today, trusted
+      // → spared); under the old order the sweep would judge the pre-seeded
+      // past-grace run and delete the claimant. Exercises the default path
+      // (no pinnedPicks arg), which is the only path where ordering bites.
+      final store = InMemorySaveStore();
+      await store.save(
+        dailyRunSaveKey,
+        // Past the grace, so the old order would credit null → delete.
+        slotSave(day: '2026-11-04', imageId: pickFor('2026-11-04')),
+      );
+      final claimant = slotSave(
+        day: dayKey(now),
+        imageId: 'begins-mid-sweep',
+        placed: 7,
+      );
+      final slot = await sweepDailyRun(
+        store,
+        now,
+        streakStore: _SlotWritingPicksStore(store, claimant),
+      );
+      expect(slot?.imageId, 'begins-mid-sweep');
+      expect(await store.exists(dailyRunSaveKey), isTrue);
+    });
   });
 
   group('settleFinishedDailyRun', () {
@@ -215,11 +279,15 @@ void main() {
         DailyRunSlot slot,
       })
     >
-    fixture({required int placed, String? slotDay}) async {
+    fixture({required int placed, String? slotDay, String? slotImage}) async {
       final saves = InMemorySaveStore();
       await saves.save(
         dailyRunSaveKey,
-        slotSave(day: slotDay ?? day, imageId: image, placed: placed),
+        slotSave(
+          day: slotDay ?? day,
+          imageId: slotImage ?? image,
+          placed: placed,
+        ),
       );
       return (
         saves: saves,
@@ -279,25 +347,24 @@ void main() {
     test(
       'past the grace the day is lost but the win still enters the history',
       () async {
-        final staleDay = '2026-11-01';
-        final saves = InMemorySaveStore();
-        await saves.save(
-          dailyRunSaveKey,
-          slotSave(
-            day: staleDay,
-            imageId: pickFor(staleDay),
-            placed: size.pieceCount,
-          ),
+        const staleDay = '2026-11-01';
+        final f = await fixture(
+          placed: size.pieceCount,
+          slotDay: staleDay,
+          slotImage: pickFor(staleDay),
         );
-        final streak = InMemoryDailyStreakStore();
-        final slot = (await loadDailyRun(saves))!;
         expect(
-          await settleFinishedDailyRun(saves, slot, now, streakStore: streak),
+          await settleFinishedDailyRun(
+            f.saves,
+            f.slot,
+            now,
+            streakStore: f.streak,
+          ),
           isTrue,
         );
-        expect(await streak.completedDays(), isEmpty);
-        expect(await streak.playedImageIds(), {pickFor(staleDay)});
-        expect(await saves.exists(dailyRunSaveKey), isFalse);
+        expect(await f.streak.completedDays(), isEmpty);
+        expect(await f.streak.playedImageIds(), {pickFor(staleDay)});
+        expect(await f.saves.exists(dailyRunSaveKey), isFalse);
       },
     );
 
@@ -331,6 +398,57 @@ void main() {
       expect(await f.saves.exists(dailyRunSaveKey), isTrue);
       expect(await f.streak.playedImageIds(), isEmpty);
       expect(await f.streak.completedDays(), isEmpty);
+    });
+
+    test('the delete spares a NEW run that claimed the slot mid-settle', () async {
+      // The record writes are suspension points: today's challenge can
+      // begin while yesterday's wedged finish is being settled. The settle
+      // must delete only the run it settled, never the new claimant (which
+      // here differs on every leg — day, painting, and finished-ness).
+      const staleDay = '2026-11-05';
+      final f = await fixture(
+        placed: size.pieceCount,
+        slotDay: staleDay,
+        slotImage: pickFor(staleDay),
+      );
+      final streak = _SlotClaimingStreakStore(
+        f.saves,
+        slotSave(day: day, imageId: pickFor(day), placed: 3),
+      );
+      expect(
+        await settleFinishedDailyRun(f.saves, f.slot, now, streakStore: streak),
+        isTrue,
+      );
+      // Yesterday's credit landed...
+      expect(await streak.completedDays(), {staleDay});
+      // ...and today's three-piece run still owns the slot.
+      final after = await loadDailyRun(f.saves);
+      expect(after?.day, day);
+      expect(after?.save.lockedPieceIndexes, hasLength(3));
+    });
+
+    test('a same-day same-size RESTART mid-settle is spared (isFinished leg)',
+        () async {
+      // The hardest claimant: same day, same painting, same size as the run
+      // being settled, differing ONLY in finished-ness (an unfinished
+      // restart). Here the isFinished leg is the SOLE thing keeping the
+      // guard from deleting the player's fresh run, so this pins that leg as
+      // load-bearing — the all-legs-differ test above cannot.
+      final f = await fixture(placed: size.pieceCount);
+      final streak = _SlotClaimingStreakStore(
+        f.saves,
+        slotSave(day: day, imageId: image, placed: 5),
+      );
+      expect(
+        await settleFinishedDailyRun(f.saves, f.slot, now, streakStore: streak),
+        isTrue,
+      );
+      expect(await streak.completedDays(), {day});
+      // The unfinished restart survives — not mistaken for the finished run.
+      final after = await loadDailyRun(f.saves);
+      expect(after?.day, day);
+      expect(after?.imageId, image);
+      expect(after?.save.lockedPieceIndexes, hasLength(5));
     });
   });
 
@@ -368,6 +486,24 @@ void main() {
       expect(await streak.completedDays(), isEmpty);
       // Even a refused finish is played: the pick must never serve it.
       expect(await streak.playedImageIds(), {'some-other-painting'});
+    });
+
+    test('a run whose pin was lost still credits its day', () async {
+      // Both pin writes are best-effort; losing them must cost nothing —
+      // the slot is only ever written by the daily flow, so its own
+      // stamps are trusted when no pin contradicts them.
+      final streak = InMemoryDailyStreakStore();
+      expect(
+        await recordDailyFinish(
+          imageId: 'walked-pick',
+          startedDay: day,
+          now: now,
+          streakStore: streak,
+        ),
+        isTrue,
+      );
+      expect(await streak.completedDays(), {day});
+      expect(await streak.playedImageIds(), {'walked-pick'});
     });
 
     test('reports a failed credit write for the retry', () async {
@@ -482,4 +618,39 @@ void main() {
 class _FailingStreakWriteStore extends InMemoryDailyStreakStore {
   @override
   Future<bool> markCompleted(String dayKey) async => false;
+}
+
+/// Claims the daily slot with [newRun] during the settle's record writes —
+/// the "today's challenge begins mid-settle" interleaving. The claim hooks
+/// [markImagePlayed], the FIRST (and always-run) suspension point in
+/// recordDailyFinish, so it is in place before the ownership check on every
+/// settle path — including the past-grace path, which never reaches
+/// markCompleted.
+class _SlotClaimingStreakStore extends InMemoryDailyStreakStore {
+  _SlotClaimingStreakStore(this.saves, this.newRun);
+
+  final InMemorySaveStore saves;
+  final PuzzleSaveState newRun;
+
+  @override
+  Future<bool> markImagePlayed(String imageId) async {
+    await saves.save(dailyRunSaveKey, newRun);
+    return super.markImagePlayed(imageId);
+  }
+}
+
+/// Claims the daily slot with [newRun] during the pinnedPicks() read — the
+/// "Begin lands while the sweep is reading picks" interleaving, used to pin
+/// the sweep's read-picks-before-slot ordering.
+class _SlotWritingPicksStore extends InMemoryDailyStreakStore {
+  _SlotWritingPicksStore(this.saves, this.newRun);
+
+  final InMemorySaveStore saves;
+  final PuzzleSaveState newRun;
+
+  @override
+  Future<Map<String, String>> pinnedPicks() async {
+    await saves.save(dailyRunSaveKey, newRun);
+    return super.pinnedPicks();
+  }
 }

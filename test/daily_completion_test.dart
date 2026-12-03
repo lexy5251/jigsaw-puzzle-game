@@ -156,8 +156,13 @@ void main() {
     tester,
   ) async {
     // The stale-card launch: a pre-midnight card hands the daily flow
-    // yesterday's painting with today's stamp. The credit rule's image
-    // check must refuse — today's pot belongs to today's actual painting.
+    // yesterday's painting with today's stamp, while today's real pick
+    // stands pinned (the card's resolve pinned it). The credit rule's
+    // image check must refuse — today's pot belongs to the pinned
+    // painting. (Without a pin the run's own stamp is trusted instead:
+    // see dailyRunCreditDay.)
+    prefs.storage['flutter.daily.pick'] =
+        '{"${dayKey(fixedNow())}": "${dailyImage.id}"}';
     final game = await boot(tester, notTheDailyImage);
     await completePuzzle(tester, game);
 

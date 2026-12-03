@@ -16,9 +16,10 @@ void main() {
   testWidgets('Begin re-pins the day when the resolve-time write failed', (
     tester,
   ) async {
-    // The pin is best-effort at resolve time; a run launched without it
-    // would later be disowned (the sweep and the credit rule fall back to
-    // the raw seeded pick). Begin writes it a second time.
+    // The pin is best-effort at resolve time; it is what keeps the day's
+    // pick — and so this run's Continue — stable across refreshes. Without
+    // it the resolver must lean on its active-run rescue, so Begin writes
+    // it a second time.
     final prefs = MockSharedPreferences()..install();
     prefs.onWrite = (key) => key != 'flutter.daily.pick';
     await pumpSelectScreen(tester, clock: fixedNow);

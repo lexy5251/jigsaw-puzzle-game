@@ -74,25 +74,32 @@ bool isValidDayKey(String day) {
 }
 
 /// The day a finished daily run of [imageId] credits: [startedDay] — the
-/// challenge day stamped into the slot's save — when that image really was
-/// [startedDay]'s daily and the finish lands within one day of it. Null
-/// otherwise: nothing blooms.
+/// challenge day stamped into the slot's save — when the finish lands
+/// within one day of it and the day's pinned pick (if any) agrees on the
+/// painting. Null otherwise: nothing blooms.
 ///
 /// Keying off the stamped day keeps the streak honest: a challenge begun
 /// at 23:50 and finished at 00:05 (live, or reopened next morning) blooms
 /// the pot of the day it belonged to, and a slot abandoned longer than
 /// the grace credits nothing. The image check keeps it honest the other
-/// way: a run launched from a stale pre-midnight card (yesterday's
-/// painting, today's stamp) must not bloom a day whose actual daily was a
-/// different painting. The day's painting is the PINNED pick when
-/// [pinnedPicks] holds one; days without a pin (saves from before pinning
-/// existed) fall back to the plain seeded pick. A null [startedDay] (a
-/// save from before the stamp existed) credits nothing.
+/// way: when [pinnedPicks] names the day's painting, a run of any other
+/// one (a stale pre-midnight card, a catalog reshuffle) must not bloom
+/// that day. A day WITHOUT a pin trusts the run's own stamps: the slot is
+/// only ever written by the daily flow, so an absent pin is treated as a
+/// lost pin (both best-effort pin writes failed) — judging the run by the
+/// raw seeded pick instead would disown a real run over a bookkeeping
+/// hiccup, deleting live progress or burning an earned credit. The known
+/// residual: [pinnedPicks] cannot tell an absent pin from one that is on
+/// disk but momentarily unreadable (the store collapses a read error into
+/// an empty map), so a transient read failure here can credit a run a
+/// present pin would have refused. That is the accepted trade-off —
+/// sparing a real run is worth more than refusing a rare wrong one — and
+/// the cost is one cosmetic streak day, never lost progress. A null
+/// [startedDay] (a save from before the stamp existed) credits nothing.
 String? dailyRunCreditDay(
   String imageId,
   String? startedDay,
   DateTime completedAt, {
-  List<PuzzleImage> catalog = puzzleCatalog,
   Map<String, String> pinnedPicks = const {},
 }) {
   if (startedDay == null || !isValidDayKey(startedDay)) {
@@ -105,9 +112,8 @@ String? dailyRunCreditDay(
   if (daysLate < 0 || daysLate > 1) {
     return null;
   }
-  final expected =
-      pinnedPicks[startedDay] ?? dailyPuzzleFor(started, catalog: catalog).id;
-  return expected == imageId ? startedDay : null;
+  final pinned = pinnedPicks[startedDay];
+  return (pinned == null || pinned == imageId) ? startedDay : null;
 }
 
 /// The windowsill's streak phrase, kept here beside the streak math.

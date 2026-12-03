@@ -116,6 +116,75 @@ void main() {
     expect(haptics.completes, 0);
   });
 
+  testWidgets('a drag beats the surrounding list scroll and tab swipe', (
+    tester,
+  ) async {
+    final loose = looseCellsFor(
+      image: giftImageOne,
+      placedCells: const {},
+      count: 3,
+    );
+    // The board as the Collection tab really hosts it: a vertical list
+    // with scroll range below (the gift wall) inside the swipeable
+    // TabBarView. Both scrollables fight the piece for the finger.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(),
+        home: DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            appBar: AppBar(
+              bottom: const TabBar(
+                tabs: [Tab(text: 'Collection'), Tab(text: 'Other')],
+              ),
+            ),
+            body: TabBarView(
+              children: [
+                ListView(
+                  children: [
+                    Center(
+                      child: SizedBox(
+                        width: 370,
+                        child: BonusBoardCard(
+                          image: giftImageOne,
+                          placedCells: const {},
+                          looseCells: loose,
+                          onPlacementChanged: placements.add,
+                          onPlay: () => plays++,
+                          haptics: haptics,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 600),
+                  ],
+                ),
+                const SizedBox.shrink(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // A real finger moves in small steps, letting the scroll recognizers
+    // claim before a plain pan could; timedDrag reproduces that where a
+    // one-jump drag() cannot.
+    final cell = loose.first;
+    await tester.timedDrag(
+      loosePiece(cell),
+      dragHome(tester, cell),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+
+    expect(loosePiece(cell), findsNothing);
+    expect(find.text('1 of 25 pieces'), findsOneWidget);
+    expect(placements, [
+      {cell},
+    ]);
+  });
+
   testWidgets('a far drop returns the piece to its scatter spot', (
     tester,
   ) async {

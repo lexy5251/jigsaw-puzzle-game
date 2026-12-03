@@ -108,8 +108,9 @@ void main() {
   });
 
   group('dailyRunCreditDay', () {
-    // Pinned picks for testCatalog: 11-02 → 'd', 11-03 → 'c', 11-04 → 'c'
-    // (same image two days running, a real 1-in-catalog case).
+    // The day's painting is the PINNED pick where one exists; a day
+    // without a pin trusts the run's own stamp (the pin was lost — only
+    // the daily flow ever writes the slot).
 
     test('credits the day the challenge run began', () {
       expect(
@@ -117,7 +118,7 @@ void main() {
           'd',
           '2026-11-02',
           DateTime(2026, 11, 2, 15),
-          catalog: testCatalog,
+          pinnedPicks: const {'2026-11-02': 'd'},
         ),
         '2026-11-02',
       );
@@ -131,33 +132,37 @@ void main() {
           'd',
           '2026-11-02',
           DateTime(2026, 11, 3, 0, 5),
-          catalog: testCatalog,
+          pinnedPicks: const {'2026-11-02': 'd'},
         ),
         '2026-11-02',
       );
     });
 
-    test("credits nothing for an image that was not its day's daily", () {
-      // The stale-card launch: yesterday's painting stamped with today's
-      // day must not bloom a day whose actual challenge was different.
+    test('a mismatch is refused even on the next-morning grace day', () {
+      // The stale-card launch, finished the DAY AFTER it began (daysLate=1,
+      // still within grace): a painting that was not the day's pinned
+      // challenge must stay refused even on the grace day — the mismatch
+      // check and the grace window must both hold at once. (daysLate=0
+      // mismatch is covered by "the pin IS the day's challenge" below.)
       expect(
         dailyRunCreditDay(
           'b',
           '2026-11-02',
-          DateTime(2026, 11, 2, 15),
-          catalog: testCatalog,
+          DateTime(2026, 11, 3, 0, 5),
+          pinnedPicks: const {'2026-11-02': 'd'},
         ),
         isNull,
       );
     });
 
     test('same daily two days running: each run credits its own day', () {
+      const picks = {'2026-11-03': 'c', '2026-11-04': 'c'};
       expect(
         dailyRunCreditDay(
           'c',
           '2026-11-03',
           DateTime(2026, 11, 4, 9),
-          catalog: testCatalog,
+          pinnedPicks: picks,
         ),
         '2026-11-03',
       );
@@ -166,7 +171,7 @@ void main() {
           'c',
           '2026-11-04',
           DateTime(2026, 11, 4, 9),
-          catalog: testCatalog,
+          pinnedPicks: picks,
         ),
         '2026-11-04',
       );
@@ -178,7 +183,7 @@ void main() {
           'd',
           '2026-11-02',
           DateTime(2026, 11, 4, 15),
-          catalog: testCatalog,
+          pinnedPicks: const {'2026-11-02': 'd'},
         ),
         isNull,
       );
@@ -186,12 +191,7 @@ void main() {
 
     test('a save without a stamp (pre-upgrade) credits nothing', () {
       expect(
-        dailyRunCreditDay(
-          'd',
-          null,
-          DateTime(2026, 11, 2, 15),
-          catalog: testCatalog,
-        ),
+        dailyRunCreditDay('d', null, DateTime(2026, 11, 2, 15)),
         isNull,
       );
     });
@@ -201,12 +201,7 @@ void main() {
       // round-trip check must reject it rather than credit a ghost day.
       for (final bad in ['garbage', '2026-11-31', '20261102']) {
         expect(
-          dailyRunCreditDay(
-            'd',
-            bad,
-            DateTime(2026, 11, 2, 15),
-            catalog: testCatalog,
-          ),
+          dailyRunCreditDay('d', bad, DateTime(2026, 11, 2, 15)),
           isNull,
           reason: 'startedDay "$bad" must not credit',
         );
@@ -215,12 +210,7 @@ void main() {
 
     test('a clock that ran backwards credits nothing', () {
       expect(
-        dailyRunCreditDay(
-          'd',
-          '2026-11-02',
-          DateTime(2026, 11, 1, 23),
-          catalog: testCatalog,
-        ),
+        dailyRunCreditDay('d', '2026-11-02', DateTime(2026, 11, 1, 23)),
         isNull,
       );
     });
@@ -228,19 +218,19 @@ void main() {
     test("replaying yesterday's image today repairs nothing", () {
       // Missed-day repair attempt: 11-02's painting 'd' begun FRESH on
       // 11-03 (today's stamp, yesterday's image) must not bloom either
-      // day's pot.
+      // day's pot while 11-03's own pick stands pinned.
       expect(
         dailyRunCreditDay(
           'd',
           '2026-11-03',
           DateTime(2026, 11, 3, 15),
-          catalog: testCatalog,
+          pinnedPicks: const {'2026-11-03': 'c'},
         ),
         isNull,
       );
     });
 
-    test('a pinned pick outranks the seeded fallback', () {
+    test("the pin IS the day's challenge: it credits, all else refuses", () {
       // The never-redo walk pinned 'b' for 11-02 (the seeded 'd' was
       // touched): the pinned painting credits...
       expect(
@@ -248,34 +238,32 @@ void main() {
           'b',
           '2026-11-02',
           DateTime(2026, 11, 2, 15),
-          catalog: testCatalog,
           pinnedPicks: const {'2026-11-02': 'b'},
         ),
         '2026-11-02',
       );
-      // ...and the raw seeded painting no longer does: the pin IS the
-      // day's challenge.
+      // ...and any other painting does not — even that raw seeded 'd'.
       expect(
         dailyRunCreditDay(
           'd',
           '2026-11-02',
           DateTime(2026, 11, 2, 15),
-          catalog: testCatalog,
           pinnedPicks: const {'2026-11-02': 'b'},
         ),
         isNull,
       );
     });
 
-    test('a day without a pin falls back to the seeded pick', () {
-      // Pre-pinning saves: the map may hold other days without covering
-      // the run's own.
+    test("a day without a pin trusts the run's own painting", () {
+      // A lost pin (both best-effort writes failed, or a transient read
+      // error emptied the map) must not disown a real run: only the daily
+      // flow writes the slot, so its stamps are the next-best witness.
+      // The map may also hold OTHER days without covering the run's own.
       expect(
         dailyRunCreditDay(
-          'd',
+          'walked-not-seeded',
           '2026-11-02',
           DateTime(2026, 11, 2, 15),
-          catalog: testCatalog,
           pinnedPicks: const {'2026-11-03': 'b'},
         ),
         '2026-11-02',

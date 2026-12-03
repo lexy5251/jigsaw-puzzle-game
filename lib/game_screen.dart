@@ -629,7 +629,6 @@ class _GameScreenState extends State<GameScreen> {
       imageId: widget.image.id,
       startedDay: startedDay,
       now: _now,
-      catalog: widget.catalogs.gallery,
     );
   }
 

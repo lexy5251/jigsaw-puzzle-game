@@ -223,12 +223,28 @@ Future<PuzzleFlowRequest?> startPuzzleFlow(
       // must not be resurrected by the game's load — a "Start" button that
       // silently resumes is the exact bug the slot model was built
       // against, and a size-matching leftover would otherwise restore.
+      //
+      // But a FINISHED leftover is the retry vehicle for a wedged credit
+      // write (its only one — the slot has no Resume row). Settle it before
+      // clearing, or this delete would burn the owed streak day. Settle
+      // retries the record writes and deletes the slot itself on success;
+      // the unconditional delete below still clears an unfinished leftover,
+      // or a finish whose credit grace has already passed.
+      final leftover = await loadDailyRun(_saveStore);
+      if (leftover != null && leftover.isFinished) {
+        await settleFinishedDailyRun(
+          _saveStore,
+          leftover,
+          (clock ?? DateTime.now)(),
+        );
+      }
       await _saveStore.delete(dailyRunSaveKey);
-      // Second chance for the day's pin (best-effort at resolve time): a
-      // run without its pin would later be disowned — the sweep and the
-      // credit rule fall back to the raw seeded pick and mismatch. Never
-      // overwrites an existing pin: a stale pre-midnight card must not
-      // rebrand a day whose pick is already settled.
+      // Second chance for the day's pin (best-effort at resolve time): the
+      // pin is what keeps the day's pick — and so this run's Continue —
+      // stable across refreshes; without it the resolver must lean on its
+      // active-run rescue. Never overwrites an existing pin: a stale
+      // pre-midnight card must not rebrand a day whose pick is already
+      // settled.
       const streakStore = SharedPreferencesDailyStreakStore();
       if (!(await streakStore.pinnedPicks()).containsKey(startedDay)) {
         await streakStore.pinPick(startedDay, image.id);

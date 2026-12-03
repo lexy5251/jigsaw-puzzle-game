@@ -249,7 +249,12 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
           streakStore: _dailyStore,
           pinnedPicks: pinnedPicks,
         )) {
-      dailyRun = null;
+      // Settle clears the slot after crediting — UNLESS a new run claimed
+      // it mid-settle, which the settle deliberately spares. Re-load rather
+      // than assume empty, so a live claimant stays visible to the resolver
+      // rescue and the Continue card below instead of being hidden for a
+      // cycle (and then deleted by the next sweep under a mismatched pin).
+      dailyRun = await loadDailyRun(_saveStore);
     }
     final days = await _dailyStore.completedDays();
     // ONE scan per store feeds everything on this page: the saves snapshot
@@ -286,6 +291,9 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
       activeRunImageId: dailyRun != null && dailyRun.day == today
           ? dailyRun.imageId
           : null,
+      // The same refresh-wide snapshot the sweep and settle used, so all
+      // three agree on the day's painting (the one-snapshot promise above).
+      pinnedPicks: pinnedPicks,
     );
     // The card offers Continue only for a slot the launcher will actually
     // resume as today's challenge.

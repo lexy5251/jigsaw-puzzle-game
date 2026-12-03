@@ -9,6 +9,7 @@
 // the unlock moment: the painting clears, the title appears, and a Play
 // button starts it.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -333,8 +334,12 @@ class _BonusBoardCardState extends State<BonusBoardCard> {
                 CustomPaint(
                   painter: _PieceOutlinePainter(revealed: _placed, seed: seed),
                 ),
+                // Keys: starting a drag reorders this list (the carried
+                // piece goes last), and keyless children would hand each
+                // element the NEXT cell's offset — ghost-sliding the rest.
                 for (final cell in looseOnTop)
                   AnimatedSlide(
+                    key: ValueKey('bonus-loose-art-$cell'),
                     offset: _offsetFraction(cell),
                     // Zero while dragging: the piece must track the finger,
                     // not chase it.
@@ -392,6 +397,11 @@ class _BonusBoardCardState extends State<BonusBoardCard> {
       cellHeight,
     ).inflate(overhang);
     return Positioned.fromRect(
+      // The same reorder-on-drag as the art layers, with higher stakes: a
+      // keyless hit box would keep the active recognizer but rebind its
+      // callbacks to a NEIGHBOR's cell, so every update of a live drag
+      // fails the "is this the dragged cell" guard and the piece freezes.
+      key: ValueKey('bonus-loose-hit-$cell'),
       rect: rect,
       child: _PathHitRegion(
         path: _pieceCellPath(
@@ -406,13 +416,20 @@ class _BonusBoardCardState extends State<BonusBoardCard> {
           // The assistive-tech path: a double-tap places the piece
           // outright, so the board never demands a drag gesture.
           onTap: () => _place(cell),
-          child: GestureDetector(
+          child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
-            onPanStart: (_) => _startDrag(cell),
-            onPanUpdate: (details) =>
-                _updateDrag(cell, details.delta, boardSize),
-            onPanEnd: (_) => _endDrag(cell, boardSize),
-            onPanCancel: () => _endDrag(cell, boardSize),
+            gestures: {
+              _EagerPanGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    _EagerPanGestureRecognizer
+                  >(_EagerPanGestureRecognizer.new, (recognizer) {
+                    recognizer.onStart = (_) => _startDrag(cell);
+                    recognizer.onUpdate = (details) =>
+                        _updateDrag(cell, details.delta, boardSize);
+                    recognizer.onEnd = (_) => _endDrag(cell, boardSize);
+                    recognizer.onCancel = () => _endDrag(cell, boardSize);
+                  }),
+            },
           ),
         ),
       ),
@@ -470,6 +487,22 @@ Path _piecePath(Size size, int index, int seed) {
       (index ~/ _boardColumns) * cellHeight,
     ),
   );
+}
+
+/// A pan that claims the pointer the moment it touches down. The board
+/// lives inside the Collection tab's vertical list and the swipeable tab
+/// bar, and in the gesture arena a plain pan must travel twice as far as a
+/// scroll before it may claim — so the scroll or tab swipe won every real
+/// drag and the pieces never moved (widget-test drags arrive as one big
+/// jump, which hides this). Claiming on touch-down (the same trick
+/// [Draggable] uses) means a finger landing on a loose piece always drags
+/// the piece; the bare board around the pieces still scrolls and swipes.
+class _EagerPanGestureRecognizer extends PanGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
 }
 
 /// Confines a child's hit tests to [path] (in this box's coordinates):
