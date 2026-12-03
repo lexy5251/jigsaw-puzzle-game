@@ -13,6 +13,8 @@ import 'package:flame/components.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'puzzle_catalog.dart';
+
 /// Prefix of every progress-save key. [puzzleSaveKey] builds on it and
 /// [parsePuzzleSaveKey] strips it, so the key format lives in this file only.
 const puzzleSaveKeyPrefix = 'save.';
@@ -57,6 +59,7 @@ class PuzzleSaveState {
     required this.lockedPieceIndexes,
     required this.loosePiecePositions,
     this.startedDay,
+    this.imageId,
     this.boardWidth,
     this.savedAt,
   });
@@ -71,10 +74,19 @@ class PuzzleSaveState {
   final Map<int, Vector2> loosePiecePositions;
 
   /// Day key ("2026-11-02") of the day this run STARTED, carried unchanged
-  /// across re-saves. The daily streak credits a run by this day, so a save
-  /// cannot claim a day it was not actually begun on. Null for saves written
-  /// before the field existed — those credit nothing.
+  /// across re-saves. In the daily slot this IS the challenge day the run
+  /// credits, so a save cannot claim a day it was not actually begun on;
+  /// in library saves it is only an ordering fallback. Null for saves
+  /// written before the field existed.
   final String? startedDay;
+
+  /// Catalog id of the painting this run was cut from, carried unchanged
+  /// across re-saves. Library keys already encode it; the daily slot's one
+  /// shared key does not, so this stamp is what stops a snapshot from being
+  /// restored onto a DIFFERENT painting (a reshuffled daily pick, a stale
+  /// card). Null for saves written before the field existed — the load
+  /// guard lets those through, the slot treats them as "no run".
+  final String? imageId;
 
   /// Source-image width in pixels when the snapshot was written. World
   /// coordinates ARE image pixels, so a snapshot only restores onto an image
@@ -90,6 +102,13 @@ class PuzzleSaveState {
   /// list) reads this. Null for saves written before the field existed —
   /// those sort behind stamped ones.
   final DateTime? savedAt;
+
+  /// Whether a Resume/Continue button may reopen this snapshot: it must be
+  /// stamped against the current catalog resolution, because the game's
+  /// scale guard starts any other width fresh — and a button that said
+  /// Resume must never do that. The ONE encoding of that bar, shared by
+  /// the library launcher and the daily slot.
+  bool get resumableAtCurrentResolution => boardWidth == catalogImageWidth;
 
   /// True when every piece appears exactly once. Guards against loading a
   /// snapshot written for a different grid size, or corrupted data.
@@ -117,6 +136,7 @@ class PuzzleSaveState {
         '${entry.key}': [entry.value.x, entry.value.y],
     },
     if (startedDay != null) 'started': startedDay,
+    if (imageId != null) 'image': imageId,
     if (boardWidth != null) 'board': boardWidth,
     if (savedAt != null) 'saved': savedAt!.toIso8601String(),
   });
@@ -133,6 +153,7 @@ class PuzzleSaveState {
           data['loose'] as Map<String, dynamic>,
         ),
         startedDay: data['started'] as String?,
+        imageId: data['image'] as String?,
         boardWidth: data['board'] as int?,
         savedAt: _parseSavedAt(data['saved']),
       );

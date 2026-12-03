@@ -72,18 +72,51 @@ void main() {
       final pick = dailyPuzzleFor(DateTime(2026, 11, 2));
       expect(puzzleCatalog.map((image) => image.id), contains(pick.id));
     });
+
+    test('walks forward past excluded paintings', () {
+      // 11-02's seeded pick is 'd'; excluding it serves the next fresh
+      // candidate in ring order.
+      expect(
+        dailyPuzzleFor(
+          DateTime(2026, 11, 2),
+          catalog: testCatalog,
+          excludedIds: {'d'},
+        ).id,
+        'e',
+      );
+      // The walk wraps past the end of the catalog.
+      expect(
+        dailyPuzzleFor(
+          DateTime(2026, 11, 2),
+          catalog: testCatalog,
+          excludedIds: {'d', 'e'},
+        ).id,
+        'a',
+      );
+    });
+
+    test('a fully-excluded catalog falls back to the seeded pick', () {
+      expect(
+        dailyPuzzleFor(
+          DateTime(2026, 11, 2),
+          catalog: testCatalog,
+          excludedIds: {'a', 'b', 'c', 'd', 'e'},
+        ).id,
+        'd',
+      );
+    });
   });
 
-  group('dailyCreditDay', () {
-    // Pinned picks for testCatalog: 11-01 → 'a', 11-02 → 'd', 11-03 → 'c',
-    // 11-04 → 'c' (same image two days running, a real 1-in-catalog case).
+  group('dailyRunCreditDay', () {
+    // Pinned picks for testCatalog: 11-02 → 'd', 11-03 → 'c', 11-04 → 'c'
+    // (same image two days running, a real 1-in-catalog case).
 
-    test("credits the day a run of that day's daily began", () {
+    test('credits the day the challenge run began', () {
       expect(
-        dailyCreditDay(
+        dailyRunCreditDay(
           'd',
+          '2026-11-02',
           DateTime(2026, 11, 2, 15),
-          startedDay: '2026-11-02',
           catalog: testCatalog,
         ),
         '2026-11-02',
@@ -92,86 +125,71 @@ void main() {
 
     test('a run finished the day after it began keeps its own pot', () {
       // Started 11-02 at 23:50 and finished 00:05 on 11-03 — live across
-      // midnight, or saved at night and resumed next morning. Same inputs.
+      // midnight, or reopened and finished next morning. Same inputs.
       expect(
-        dailyCreditDay(
+        dailyRunCreditDay(
           'd',
+          '2026-11-02',
           DateTime(2026, 11, 3, 0, 5),
-          startedDay: '2026-11-02',
           catalog: testCatalog,
         ),
         '2026-11-02',
       );
     });
 
-    test("a run of yesterday's image STARTED today credits nothing", () {
-      // The player skipped 11-02. Opening its image on 11-03 — fresh, or
-      // quit-and-reopened the same day — stamps 11-03, which must not
-      // repair the missed day.
+    test("credits nothing for an image that was not its day's daily", () {
+      // The stale-card launch: yesterday's painting stamped with today's
+      // day must not bloom a day whose actual challenge was different.
       expect(
-        dailyCreditDay(
-          'd',
-          DateTime(2026, 11, 3, 9),
-          startedDay: '2026-11-03',
-          catalog: testCatalog,
-        ),
-        isNull,
-      );
-    });
-
-    test("credits nothing for an image that was not its start day's daily", () {
-      expect(
-        dailyCreditDay(
+        dailyRunCreditDay(
           'b',
+          '2026-11-02',
           DateTime(2026, 11, 2, 15),
-          startedDay: '2026-11-02',
           catalog: testCatalog,
         ),
         isNull,
       );
     });
 
-    test('credits nothing when finished more than a day late', () {
+    test('same daily two days running: each run credits its own day', () {
       expect(
-        dailyCreditDay(
-          'd',
-          DateTime(2026, 11, 4, 15),
-          startedDay: '2026-11-02',
-          catalog: testCatalog,
-        ),
-        isNull,
-      );
-    });
-
-    test('same daily two days running: each run credits its own start day', () {
-      // 'c' is the daily for both 11-03 and 11-04 — the stamp resolves the
-      // ambiguity the old resumed-flag heuristic could not.
-      expect(
-        dailyCreditDay(
+        dailyRunCreditDay(
           'c',
+          '2026-11-03',
           DateTime(2026, 11, 4, 9),
-          startedDay: '2026-11-03',
           catalog: testCatalog,
         ),
         '2026-11-03',
       );
       expect(
-        dailyCreditDay(
+        dailyRunCreditDay(
           'c',
+          '2026-11-04',
           DateTime(2026, 11, 4, 9),
-          startedDay: '2026-11-04',
           catalog: testCatalog,
         ),
         '2026-11-04',
       );
     });
 
+    test('credits nothing when finished more than a day late', () {
+      expect(
+        dailyRunCreditDay(
+          'd',
+          '2026-11-02',
+          DateTime(2026, 11, 4, 15),
+          catalog: testCatalog,
+        ),
+        isNull,
+      );
+    });
+
     test('a save without a stamp (pre-upgrade) credits nothing', () {
       expect(
-        dailyCreditDay(
+        dailyRunCreditDay(
           'd',
+          null,
           DateTime(2026, 11, 2, 15),
-          startedDay: null,
           catalog: testCatalog,
         ),
         isNull,
@@ -183,10 +201,10 @@ void main() {
       // round-trip check must reject it rather than credit a ghost day.
       for (final bad in ['garbage', '2026-11-31', '20261102']) {
         expect(
-          dailyCreditDay(
+          dailyRunCreditDay(
             'd',
+            bad,
             DateTime(2026, 11, 2, 15),
-            startedDay: bad,
             catalog: testCatalog,
           ),
           isNull,
@@ -197,14 +215,80 @@ void main() {
 
     test('a clock that ran backwards credits nothing', () {
       expect(
-        dailyCreditDay(
+        dailyRunCreditDay(
           'd',
+          '2026-11-02',
           DateTime(2026, 11, 1, 23),
-          startedDay: '2026-11-02',
           catalog: testCatalog,
         ),
         isNull,
       );
+    });
+
+    test("replaying yesterday's image today repairs nothing", () {
+      // Missed-day repair attempt: 11-02's painting 'd' begun FRESH on
+      // 11-03 (today's stamp, yesterday's image) must not bloom either
+      // day's pot.
+      expect(
+        dailyRunCreditDay(
+          'd',
+          '2026-11-03',
+          DateTime(2026, 11, 3, 15),
+          catalog: testCatalog,
+        ),
+        isNull,
+      );
+    });
+
+    test('a pinned pick outranks the seeded fallback', () {
+      // The never-redo walk pinned 'b' for 11-02 (the seeded 'd' was
+      // touched): the pinned painting credits...
+      expect(
+        dailyRunCreditDay(
+          'b',
+          '2026-11-02',
+          DateTime(2026, 11, 2, 15),
+          catalog: testCatalog,
+          pinnedPicks: const {'2026-11-02': 'b'},
+        ),
+        '2026-11-02',
+      );
+      // ...and the raw seeded painting no longer does: the pin IS the
+      // day's challenge.
+      expect(
+        dailyRunCreditDay(
+          'd',
+          '2026-11-02',
+          DateTime(2026, 11, 2, 15),
+          catalog: testCatalog,
+          pinnedPicks: const {'2026-11-02': 'b'},
+        ),
+        isNull,
+      );
+    });
+
+    test('a day without a pin falls back to the seeded pick', () {
+      // Pre-pinning saves: the map may hold other days without covering
+      // the run's own.
+      expect(
+        dailyRunCreditDay(
+          'd',
+          '2026-11-02',
+          DateTime(2026, 11, 2, 15),
+          catalog: testCatalog,
+          pinnedPicks: const {'2026-11-03': 'b'},
+        ),
+        '2026-11-02',
+      );
+    });
+  });
+
+  group('isValidDayKey', () {
+    test('accepts canonical real days and rejects everything else', () {
+      expect(isValidDayKey('2026-11-02'), isTrue);
+      for (final bad in ['garbage', '2026-11-31', '20261102', '2026-1-5']) {
+        expect(isValidDayKey(bad), isFalse, reason: bad);
+      }
     });
   });
 
@@ -240,5 +324,4 @@ void main() {
       expect(currentStreak(days, DateTime(2026, 1, 1)), 2);
     });
   });
-
 }

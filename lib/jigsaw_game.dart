@@ -56,6 +56,8 @@ class JigsawGame extends FlameGame
     this.saveStore,
     this.saveKey,
     this.startedDay,
+    this.imageId,
+    this.cutKey,
     this.clock,
     this.sounds,
     this.haptics,
@@ -112,7 +114,6 @@ class JigsawGame extends FlameGame
   /// ceiling; the preview harness passes candidates (null = no ceiling).
   final double? trayMaxThumbnailHeight;
 
-
   /// Reads and writes saved progress. Tests can omit storage to play in memory.
   final PuzzleSaveStore? saveStore;
 
@@ -125,6 +126,19 @@ class JigsawGame extends FlameGame
   /// which day a finished run credits.
   final String? startedDay;
 
+  /// Catalog id of this game's painting, stamped on saves of a FRESH board
+  /// (a resumed board keeps its save's stamp). Loading rejects a save
+  /// stamped for a DIFFERENT painting — library keys make that impossible,
+  /// but the daily slot's one shared key does not, and a half-done board
+  /// must never reopen under another image's picture.
+  final String? imageId;
+
+  /// Overrides the piece-cut/whimsy seed, which otherwise derives from
+  /// [saveKey]. The daily challenge passes its painting's LIBRARY key here:
+  /// its runs persist under the one shared slot key, which would otherwise
+  /// deal every daily the identical cut forever.
+  final String? cutKey;
+
   /// Returns "now" for the [PuzzleSaveState.savedAt] stamp on each write;
   /// tests fix it to keep saves deterministic. Defaults to [DateTime.now].
   final DateTime Function()? clock;
@@ -133,6 +147,9 @@ class JigsawGame extends FlameGame
   /// restored save's stamp (possibly null for pre-stamp saves) for a resume.
   String? get runStartedDay => _runStartedDay;
   String? _runStartedDay;
+
+  /// The painting stamp carried by this run's saves (see [imageId]).
+  String? _runImageId;
 
   /// Live count of correctly placed pieces, used to detect completion.
   late final PuzzleProgress progress;
@@ -330,23 +347,24 @@ class JigsawGame extends FlameGame
     _addBoardOutline();
     _addGhostPreview(image);
 
-    // Cut the photo into shaped pieces. The seed comes from the save key so
-    // a resumed puzzle is re-cut exactly the same way; without a key (tests)
-    // the image + grid still give one stable cut per puzzle.
-    final cutKey = saveKey ?? '$imageAsset.${columns}x$rows';
+    // Cut the photo into shaped pieces. The seed comes from the save key
+    // (or the explicit [cutKey] override) so a resumed puzzle is re-cut
+    // exactly the same way; without a key (tests) the image + grid still
+    // give one stable cut per puzzle.
+    final seedKey = cutKey ?? saveKey ?? '$imageAsset.${columns}x$rows';
     // Whimsies derive from the same key on a separate namespaced stream:
     // resume and restart reproduce the same figures, and the knob cut away
     // from them stays identical to a whimsy-free board.
     _whimsyPlan = whimsyPlanFor(
       columns: columns,
       rows: rows,
-      seed: whimsySeedForKey(cutKey),
+      seed: whimsySeedForKey(seedKey),
       pool: whimsyPool,
     );
     final shapes = PieceShapeGrid.generate(
       columns: columns,
       rows: rows,
-      seed: shapeSeedForKey(cutKey),
+      seed: shapeSeedForKey(seedKey),
       whimsyCells: _whimsyPlan.cellIndexes,
     );
     final shapedImages = await rasterizePieces(
@@ -376,11 +394,14 @@ class JigsawGame extends FlameGame
     final List<PieceData> trayPieces;
     if (savedState == null) {
       _runStartedDay = startedDay;
+      _runImageId = imageId;
       // Start fresh: every piece goes into the tray in a random order.
       trayPieces = List.of(allPieces)..shuffle();
     } else {
-      // Resume: the run keeps the day it was actually begun on.
+      // Resume: the run keeps the day it was actually begun on, and the
+      // painting stamp it was cut from (pre-stamp saves adopt this game's).
       _runStartedDay = savedState.startedDay;
+      _runImageId = savedState.imageId ?? imageId;
       // Restore the board and preserve the remaining tray order.
       _restoreBoardPieces(savedState, allPieces, pieceSize);
       trayPieces = [
@@ -591,7 +612,8 @@ class JigsawGame extends FlameGame
     // Anchor the board at the top of the available area (keeping the usual
     // breathing room) so all the vertical slack falls below the board — the
     // open space there is the player's sorting area.
-    final cameraY = (size.y / 2 - boardTopMargin(availableBoardSize.y)) / _fitZoom;
+    final cameraY =
+        (size.y / 2 - boardTopMargin(availableBoardSize.y)) / _fitZoom;
     camera.viewfinder
       ..anchor = Anchor.center
       ..zoom = _fitZoom
@@ -1090,6 +1112,12 @@ class JigsawGame extends FlameGame
     if (state.boardWidth != boardWidth) {
       return null;
     }
+    // A snapshot cut from a DIFFERENT painting must never reopen under this
+    // one (the daily slot's shared key makes that reachable; library keys
+    // never trip this). Pre-stamp saves pass — their key vouched for them.
+    if (state.imageId != null && imageId != null && state.imageId != imageId) {
+      return null;
+    }
     return state;
   }
 
@@ -1203,6 +1231,7 @@ class JigsawGame extends FlameGame
       lockedPieceIndexes: lockedPieceIndexes,
       loosePiecePositions: loosePiecePositions,
       startedDay: _runStartedDay,
+      imageId: _runImageId,
       boardWidth: _boardSize.x.round(),
       // UTC, so "most recently played" ordering compares instants — local
       // stamps have no offset in ISO form and re-anchor to whatever zone

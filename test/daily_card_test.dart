@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jigsaw_puzzle/bonus_track.dart';
 import 'package:jigsaw_puzzle/daily_puzzle.dart';
 import 'package:jigsaw_puzzle/daily_puzzle_card.dart';
+import 'package:jigsaw_puzzle/daily_run.dart';
+import 'package:jigsaw_puzzle/jigsaw_game.dart';
 import 'package:jigsaw_puzzle/puzzle_catalog.dart';
 import 'package:jigsaw_puzzle/puzzle_completion.dart';
 import 'package:jigsaw_puzzle/puzzle_save.dart';
@@ -109,8 +111,12 @@ void main() {
       // Five first finishes anywhere in the catalog open the journey —
       // only then may the line name the reward it feeds.
       for (var i = 0; i < journeyUnlockFinishes; i++)
-        puzzleCompletionKey(imageId: 'seed-$i', columns: 5, rows: 5):
-            completionOn(DateTime(2026, 11, 1)).toJsonString(),
+        puzzleCompletionKey(
+          imageId: 'seed-$i',
+          columns: 5,
+          rows: 5,
+        ): completionOn(DateTime(2026, 11, 1))
+            .toJsonString(),
     });
     await pumpSelectScreen(tester, clock: fixedNow);
     await tester.pumpAndSettle();
@@ -124,8 +130,12 @@ void main() {
       // Enough first finishes to fill every gift board: further pieces
       // fund nothing, so a countdown would lie.
       for (var i = 0; i < bonusPuzzleCatalog.length * bonusBoardPieces; i++)
-        puzzleCompletionKey(imageId: 'seed-$i', columns: 5, rows: 5):
-            completionOn(DateTime(2026, 11, 1)).toJsonString(),
+        puzzleCompletionKey(
+          imageId: 'seed-$i',
+          columns: 5,
+          rows: 5,
+        ): completionOn(DateTime(2026, 11, 1))
+            .toJsonString(),
     });
     await pumpSelectScreen(tester, clock: fixedNow);
     await tester.pumpAndSettle();
@@ -218,11 +228,12 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
   });
 
-  testWidgets('a run that blooms yesterday does not promise today', (
+  testWidgets('an unfinished challenge offers Continue and keeps the promise', (
     tester,
   ) async {
-    // Direct card pump: the select screen can only produce this state when
-    // the daily repeats two days running, which the seeded pick controls.
+    // Direct card pump: Continue always resumes today's own slot run, so
+    // the rule line stays true and stays shown (the slot model retired
+    // the old "blooms yesterday" state).
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -230,7 +241,6 @@ void main() {
             image: daily,
             doneToday: false,
             inProgress: true,
-            bloomsToday: false,
             onPlay: () {},
           ),
         ),
@@ -239,23 +249,22 @@ void main() {
     // The Continue button is the in-progress state; no status text.
     expect(find.text('In progress'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
-    expect(find.text("Finish it and today's piece clicks in."), findsNothing);
+    expect(find.text("Finish it and today's piece clicks in."), findsOneWidget);
   });
 
-  testWidgets('an abandoned save that cannot bloom still offers Begin', (
+  testWidgets('a library save of the same painting still offers Begin', (
     tester,
   ) async {
-    // A consistent save of today's image begun yesterday — when the image
-    // was NOT yesterday's daily, finishing it credits nothing, so the card
-    // must not claim the daily is in progress.
-    expect(dailyPuzzleFor(DateTime(2026, 11, 5)).id, isNot(daily.id));
+    // Even a consistent library save of today's image begun TODAY is plain
+    // play: the challenge lives in its own slot, so the card must not
+    // claim the daily is in progress (owner ruling, 2026-12-02).
     final size = puzzleSizes.first;
     SharedPreferences.setMockInitialValues({
-      puzzleSaveKey(
-        imageId: daily.id,
-        columns: size.columns,
-        rows: size.rows,
-      ): fullTraySave(size.pieceCount, startedDay: '2026-11-05').toJsonString(),
+      seedSaveKey(daily, size): fullTraySave(
+        size.pieceCount,
+        startedDay: '2026-11-06',
+        boardWidth: catalogImageWidth,
+      ).toJsonString(),
     });
     await pumpSelectScreen(tester, clock: fixedNow);
     await tester.pumpAndSettle();
@@ -281,6 +290,48 @@ void main() {
     );
   });
 
+  testWidgets('the daily sheet shows no library statuses', (tester) async {
+    // The challenge is its own world: a library save AND a past completion
+    // of the same painting must not surface in its sheet — every row is a
+    // plain fresh Start, opening on the smallest size.
+    final size = puzzleSizes.first;
+    SharedPreferences.setMockInitialValues({
+      seedSaveKey(daily, size): fullTraySave(
+        size.pieceCount,
+        startedDay: '2026-11-06',
+        boardWidth: catalogImageWidth,
+      ).toJsonString(),
+      puzzleCompletionKey(
+        imageId: daily.id,
+        columns: puzzleSizes[1].columns,
+        rows: puzzleSizes[1].rows,
+      ): completionJson(
+        DateTime(2026, 11, 1),
+      ),
+    });
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Begin'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('In progress'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Completed'),
+      ),
+      findsNothing,
+    );
+    expect(find.text('Start · ${size.pieceCount} pieces'), findsOneWidget);
+  });
+
   testWidgets('tapping the card opens the size picker for the daily image', (
     tester,
   ) async {
@@ -302,19 +353,18 @@ void main() {
     );
   });
 
-  testWidgets('an invalid save from today does not show daily progress', (
+  testWidgets('an invalid slot save does not show daily progress', (
     tester,
   ) async {
+    // A corrupt slot (here: matching no size's piece count) reads as "no
+    // run" — the card offers Begin, never a Continue it cannot honor.
     SharedPreferences.setMockInitialValues({
-      puzzleSaveKey(
-        imageId: daily.id,
-        columns: 5,
-        rows: 5,
-      ): const PuzzleSaveState(
+      dailyRunSaveKey: const PuzzleSaveState(
         trayPieceIndexes: [],
         lockedPieceIndexes: [],
         loosePiecePositions: {},
         startedDay: '2026-11-06',
+        boardWidth: catalogImageWidth,
       ).toJsonString(),
     });
     await pumpSelectScreen(tester, clock: fixedNow);
@@ -323,27 +373,175 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
   });
 
+  testWidgets("today's slot run offers Continue", (tester) async {
+    final size = puzzleSizes.first;
+    SharedPreferences.setMockInitialValues({
+      dailyRunSaveKey: fullTraySave(
+        size.pieceCount,
+        startedDay: '2026-11-06',
+        imageId: daily.id,
+        boardWidth: catalogImageWidth,
+      ).toJsonString(),
+    });
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
+    expect(find.text("Finish it and today's piece clicks in."), findsOneWidget);
+  });
+
+  testWidgets("a slot run of another painting offers Begin", (tester) async {
+    // A catalog update reshuffled today's pick out from under the run: the
+    // card must not promise a Continue the launcher would refuse.
+    final size = puzzleSizes.first;
+    SharedPreferences.setMockInitialValues({
+      dailyRunSaveKey: fullTraySave(
+        size.pieceCount,
+        startedDay: '2026-11-06',
+        imageId: 'some-retired-painting',
+        boardWidth: catalogImageWidth,
+      ).toJsonString(),
+    });
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilledButton, 'Continue'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
+  });
+
+  testWidgets("yesterday's slot run shows Begin but survives the sweep", (
+    tester,
+  ) async {
+    // The day is over, so the card opens the new challenge fresh — but the
+    // save itself is spared through the credit grace: a game still open
+    // across midnight finishes against it and credits its own day.
+    final size = puzzleSizes.first;
+    SharedPreferences.setMockInitialValues({
+      dailyRunSaveKey: fullTraySave(
+        size.pieceCount,
+        startedDay: '2026-11-05',
+        imageId: dailyPuzzleFor(DateTime(2026, 11, 5)).id,
+        boardWidth: catalogImageWidth,
+      ).toJsonString(),
+    });
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilledButton, 'Continue'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(dailyRunSaveKey), isTrue);
+  });
+
+  testWidgets('a slot older than yesterday is swept on refresh', (
+    tester,
+  ) async {
+    final size = puzzleSizes.first;
+    SharedPreferences.setMockInitialValues({
+      dailyRunSaveKey: fullTraySave(
+        size.pieceCount,
+        startedDay: '2026-11-03',
+        imageId: dailyPuzzleFor(DateTime(2026, 11, 3)).id,
+        boardWidth: catalogImageWidth,
+      ).toJsonString(),
+    });
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(dailyRunSaveKey), isFalse);
+  });
+
+  testWidgets('the card walks past a painting the challenge already served', (
+    tester,
+  ) async {
+    // The never-redo seam end to end: stored exclusions → resolver walk →
+    // the card's framed photo (owner ruling, 2026-12-02).
+    SharedPreferences.setMockInitialValues({
+      'daily.playedImages': '["${daily.id}"]',
+    });
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    final walked = dailyPuzzleFor(fixedNow(), excludedIds: {daily.id});
+    expect(cardShows(walked), findsOneWidget);
+    expect(cardShows(daily), findsNothing);
+    // The walked pick is pinned so the card holds steady all day.
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('daily.pick'), contains(walked.id));
+  });
+
+  testWidgets('a painting finished in the gallery never becomes the challenge', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(const {});
+    await const SharedPreferencesCompletionStore().markCompleted(
+      puzzleCompletionKey(imageId: daily.id, columns: 5, rows: 5),
+    );
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    expect(
+      cardShows(dailyPuzzleFor(fixedNow(), excludedIds: {daily.id})),
+      findsOneWidget,
+    );
+    expect(cardShows(daily), findsNothing);
+  });
+
+  testWidgets('Begin after an abandoned day starts fresh, never resumes', (
+    tester,
+  ) async {
+    // The slot-resume regression: yesterday's spared run sits at the
+    // sheet's default size, so a "Start" that loads whatever is in the
+    // slot would silently reopen it under today's painting and credit
+    // yesterday. The launcher must clear the slot the moment the player
+    // commits to a fresh challenge.
+    final size = puzzleSizes.first;
+    SharedPreferences.setMockInitialValues({
+      dailyRunSaveKey: partiallyPlacedSave(
+        size.pieceCount,
+        placed: 7,
+        startedDay: '2026-11-05',
+        imageId: dailyPuzzleFor(DateTime(2026, 11, 5)).id,
+        boardWidth: catalogImageWidth,
+      ).toJsonString(),
+    });
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Begin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+    late JigsawGame game;
+    await tester.runAsync(() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      game = currentGame(tester);
+      await game.loaded;
+    });
+    await tester.pump();
+
+    // A fresh board: none of yesterday's 7 locked pieces came back, and
+    // the slot now belongs to today.
+    expect(game.placedCount.value, 0);
+    final prefs = await SharedPreferences.getInstance();
+    final slotSave = PuzzleSaveState.fromJsonString(
+      prefs.getString(dailyRunSaveKey)!,
+    );
+    expect(slotSave!.startedDay, '2026-11-06');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('refreshes the daily card at each local midnight', (
     tester,
   ) async {
     var now = DateTime(2026, 11, 8, 23, 59, 59);
     final monday = DateTime(2026, 11, 9);
     final mondayImage = dailyPuzzleFor(monday);
-    final size = puzzleSizes.first;
     SharedPreferences.setMockInitialValues({
       'daily.days': '["2026-11-07", "2026-11-08"]',
-      puzzleSaveKey(
-        imageId: mondayImage.id,
-        columns: size.columns,
-        rows: size.rows,
-      ): PuzzleSaveState(
-        trayPieceIndexes: List.generate(size.pieceCount, (index) => index),
-        lockedPieceIndexes: const [],
-        loosePiecePositions: const {},
-        // Only a run begun on the (upcoming) credit day counts as the
-        // daily being in progress.
-        startedDay: '2026-11-09',
-      ).toJsonString(),
     });
     await pumpSelectScreen(tester, clock: () => now);
     await tester.pumpAndSettle();
@@ -357,13 +555,12 @@ void main() {
 
     expect(cardShows(mondayImage), findsOneWidget);
     expect(doneMarker(), findsNothing);
-    // An in-progress daily offers to pick the run back up.
-    expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
+    // A new day always opens fresh — the challenge's run dies with its day.
+    expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
     expect(find.text('2-day streak'), findsOneWidget);
     expect(clickedPieces(), findsNothing);
 
-    // A second rollover checks that the timer was rearmed and that the
-    // previous daily's progress does not carry over to the new image.
+    // A second rollover checks that the timer was rearmed.
     now = DateTime(2026, 11, 10);
     final tuesdayImage = dailyPuzzleFor(now);
     expect(tuesdayImage.id, isNot(mondayImage.id));
@@ -371,14 +568,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(cardShows(tuesdayImage), findsOneWidget);
-    // Monday's progress must not carry over: the fresh card offers Begin.
     expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Continue'), findsNothing);
     // Streak broken, but the history stays as one gentle line.
-    expect(
-      find.text('The pieces wait, no pressure.'),
-      findsOneWidget,
-    );
+    expect(find.text('The pieces wait, no pressure.'), findsOneWidget);
 
     await tester.tap(find.text("TODAY'S CHALLENGE"));
     await tester.pumpAndSettle();
@@ -409,9 +602,6 @@ void main() {
     expect(cardShows(dailyPuzzleFor(now)), findsOneWidget);
     expect(doneMarker(), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
-    expect(
-      find.text('The pieces wait, no pressure.'),
-      findsOneWidget,
-    );
+    expect(find.text('The pieces wait, no pressure.'), findsOneWidget);
   });
 }

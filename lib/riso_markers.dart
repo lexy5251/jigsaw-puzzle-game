@@ -116,7 +116,7 @@ class _FamilyPiecePainter extends CustomPainter {
 }
 
 /// The clicked-in piece, sans semantics: a flame piece with the pale halo
-/// and a thin espresso print line (v9 `.donesticker`), tilted like it was
+/// and a thin espresso print line (v8 `.donesticker`), tilted like it was
 /// slapped on. [DonePieceSticker] and the completion card's journey pickup
 /// share this one recipe so the two cannot drift apart.
 class StickerPiece extends StatelessWidget {
@@ -162,7 +162,7 @@ class DonePieceSticker extends StatelessWidget {
 }
 
 /// "Ongoing" — a cream pill with an open (stroked) piece and the percent,
-/// both in flame (v9 `.pctpill`): borderless, floating on a small
+/// both in flame (v8 `.pctpill`): borderless, floating on a small
 /// translucent shadow — chunky borders are menu chrome, and this pill
 /// lives on the art. Sits on a card's bottom-right corner, inside the
 /// photo.

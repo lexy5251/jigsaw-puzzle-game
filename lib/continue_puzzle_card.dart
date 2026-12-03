@@ -36,7 +36,7 @@ class ContinuePuzzleCard extends StatelessWidget {
         ),
       ],
       onTap: onResume,
-      // Ghost voice (v9): Resume is the quieter sibling of the daily
+      // Ghost voice (v8): Resume is the quieter sibling of the daily
       // card's flame Begin — two hero buttons in flame would shout.
       action: HeroCardButton(label: 'Resume', onPressed: onResume, ghost: true),
       // The stable e2e hook; the texts inside stay free to change.

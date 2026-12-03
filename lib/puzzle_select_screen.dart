@@ -23,6 +23,7 @@ import 'bonus_track.dart';
 import 'continue_puzzle_card.dart';
 import 'daily_puzzle.dart';
 import 'daily_puzzle_card.dart';
+import 'daily_run.dart';
 import 'daily_streak.dart';
 import 'my_puzzles.dart';
 import 'puzzle_catalog.dart';
@@ -75,15 +76,21 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
   /// Days on which the daily puzzle was finished (streak input).
   var _completedDailyDays = <String>{};
 
-  /// The day a resumable run of today's daily would credit when finished
-  /// (today, or yesterday for a run begun before midnight); null when no
-  /// save would bloom anything.
-  String? _dailyRunCredit;
+  /// Today's challenge painting — the PINNED pick resolved on refresh
+  /// (never recomputed in build: the pick depends on stored exclusions,
+  /// and the card must not change under the player). Null only before the
+  /// first load, which paints nothing anyway.
+  PuzzleImage? _dailyImage;
+
+  /// Size of today's resumable challenge run in the private daily slot;
+  /// null shows Begin (no run, or a stale/resized one the card must not
+  /// promise to resume).
+  PuzzleSize? _dailyRunSize;
 
   /// What the continue card reopens: the most recently played unfinished
-  /// run across the FULL catalog (gallery, gifts, story). Today's daily
-  /// painting is excluded only while the daily card already offers
-  /// Continue for it. Null hides the card.
+  /// run across the FULL catalog (gallery, gifts, story). The daily
+  /// challenge never appears here — its run lives in the private slot,
+  /// outside every library scan. Null hides the card.
   InProgressRun? _continueRun;
 
   /// Grid images finished at least once, at any size (done sticker).
@@ -146,39 +153,6 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
     WidgetsBinding.instance.removeObserver(this);
     _midnightTimer?.cancel();
     super.dispose();
-  }
-
-  /// The day a resumable run of today's daily would credit when finished
-  /// now — decided by [dailyCreditDay], the same rule the completion flow
-  /// applies, so the card can never promise a bloom a finish won't deliver.
-  /// A save that credits nothing (abandoned, or started on a day when this
-  /// image was not the daily) does not count: showing "In progress" for it
-  /// would mislead. Reads the refresh's one shared save-store snapshot.
-  String? _dailyRunCreditDay(
-    PuzzleImage daily,
-    DateTime now,
-    Map<String, PuzzleSaveState> saves,
-  ) {
-    for (final size in puzzleSizes) {
-      final save =
-          saves[puzzleSaveKey(
-            imageId: daily.id,
-            columns: size.columns,
-            rows: size.rows,
-          )];
-      if (save == null || !save.isConsistentFor(size.pieceCount)) {
-        continue;
-      }
-      final creditDay = dailyCreditDay(
-        daily.id,
-        now,
-        startedDay: save.startedDay,
-      );
-      if (creditDay != null) {
-        return creditDay;
-      }
-    }
-    return null;
   }
 
   /// Best progress percent per grid image, from the refresh's one shared
@@ -251,15 +225,41 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
     final now = _now;
     _scheduleMidnightRefresh(now);
 
+    // The challenge's own slot: one sweep pass loads it and clears a run
+    // that can no longer credit; a FINISHED leftover (a wedged write kept
+    // it as the retry vehicle) settles its owed records here — the slot
+    // has no Resume row anywhere, so this refresh is its retry surface.
+    // Both run before the streak read below, so a just-settled day is
+    // already in it.
+    // One pinned-picks snapshot for the whole refresh, so the sweep, the
+    // settle and the resolver cannot disagree about the day's painting.
+    final pinnedPicks = await _dailyStore.pinnedPicks();
+    var dailyRun = await sweepDailyRun(
+      _saveStore,
+      now,
+      streakStore: _dailyStore,
+      pinnedPicks: pinnedPicks,
+    );
+    if (dailyRun != null &&
+        dailyRun.isFinished &&
+        await settleFinishedDailyRun(
+          _saveStore,
+          dailyRun,
+          now,
+          streakStore: _dailyStore,
+          pinnedPicks: pinnedPicks,
+        )) {
+      dailyRun = null;
+    }
     final days = await _dailyStore.completedDays();
-    final daily = dailyPuzzleFor(now);
     // ONE scan per store feeds everything on this page: the saves snapshot
-    // serves the daily credit check, the continue card AND the grid pills;
-    // the completions snapshot serves the continue card AND the done
-    // stickers. Nothing below re-reads a store.
+    // serves the continue card AND the grid pills; the completions
+    // snapshot serves the continue card AND the done stickers. Nothing
+    // below re-reads a store. (The daily slot lives outside the 'save.'
+    // prefix, so it cannot appear in this scan.)
     final saves = await loadAllSaves(_saveStore);
     final completions = await _completionStore.loadAllCompletionRecords();
-    final runCredit = _dailyRunCreditDay(daily, now, saves);
+    final finishedIds = imageIdsFromCompletions(completions);
     // The FULL catalog: a bonus gift or story scene can be the most
     // recently played run, and this card must agree with My Puzzles
     // (which reads the full catalog for the same reason) about it.
@@ -268,16 +268,33 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
       completions: completions,
       catalog: fullPuzzleCatalog,
     );
-    final continueRun = continueRunFrom(
-      summary.inProgress,
-      // The daily painting is left to the daily card ONLY while that card
-      // actually offers Continue for its run (the run credits a pot). A
-      // non-crediting run of the same painting would otherwise lose its
-      // resume surface on the whole home screen for the day.
-      excludedDailyId: runCredit != null ? daily.id : null,
+    // Today's pick must be a painting the player never touched (owner
+    // ruling, 2026-12-02). "In progress" is the summary's definition —
+    // the same one My Puzzles shows — plus a leftover slot run from
+    // YESTERDAY (mid-way through is touched too). Today's own slot run
+    // goes in as the ACTIVE run: it IS the challenge, and the resolver
+    // re-pins it if its pin was lost rather than walk past it.
+    final today = dayKey(now);
+    final daily = await resolveDailyPuzzle(
+      now,
+      streakStore: _dailyStore,
+      finishedIds: finishedIds,
+      inProgressIds: {
+        for (final run in summary.inProgress) run.image.id,
+        if (dailyRun != null && dailyRun.day != today) dailyRun.imageId,
+      },
+      activeRunImageId: dailyRun != null && dailyRun.day == today
+          ? dailyRun.imageId
+          : null,
     );
+    // The card offers Continue only for a slot the launcher will actually
+    // resume as today's challenge.
+    final runSize =
+        dailyRun != null && dailyRunResumable(dailyRun, now, daily.id)
+        ? dailyRun.size
+        : null;
+    final continueRun = continueRunFrom(summary.inProgress);
     final gridIds = {for (final image in widget.catalog) image.id};
-    final finishedIds = imageIdsFromCompletions(completions);
     final completed = finishedIds.intersection(gridIds);
     final percents = _progressPercentsFrom(saves, completions, gridIds);
     // The FULL catalog's finishes, like My Puzzles: the journey opens on
@@ -296,8 +313,9 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
     // when everything matches the field defaults.
     if (_statusLoaded &&
         dayKey(_dailyDate) == dayKey(now) &&
+        _dailyImage?.id == daily.id &&
         setEquals(_completedDailyDays, days) &&
-        _dailyRunCredit == runCredit &&
+        _dailyRunSize == runSize &&
         _continueRun == continueRun &&
         setEquals(_completedImageIds, completed) &&
         mapEquals(_progressPercents, percents) &&
@@ -307,8 +325,9 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
     setState(() {
       _statusLoaded = true;
       _dailyDate = now;
+      _dailyImage = daily;
       _completedDailyDays = days;
-      _dailyRunCredit = runCredit;
+      _dailyRunSize = runSize;
       _continueRun = continueRun;
       _completedImageIds = completed;
       _progressPercents = percents;
@@ -335,6 +354,9 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
       daily,
       source: LaunchSource.daily,
       clock: widget.clock,
+      // Today's slot run, resumed in one tap; null (Begin) opens the
+      // sheet for a fresh start.
+      resumeSize: _dailyRunSize,
     );
     // Finishing it changes the streak row; refresh when the player returns.
     await _refreshDailyStatus();
@@ -365,7 +387,6 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
 
   @override
   Widget build(BuildContext context) {
-    final daily = dailyPuzzleFor(_dailyDate);
     final categories = [
       for (final category in puzzleCategories)
         if (imagesInCategory(category.id, catalog: widget.catalog).isNotEmpty)
@@ -390,7 +411,7 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
       child: Scaffold(
         // Settings moved from a gear here to its own bottom-nav tab.
         // The one headline-sized title in the app, with the rose accent
-        // word (v9 gallery page).
+        // word (v8 gallery page).
         appBar: risoAppBar('Choose a puzzle', fontSize: 26, accent: 'puzzle'),
         // Nothing until the first status load: see [_statusLoaded]. The new
         // grid state rides the same load, so the first painted frame already
@@ -413,19 +434,15 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
                             const SizedBox(height: 10),
                           ],
                           DailyPuzzleCard(
-                            image: daily,
+                            // Resolved and pinned by the status refresh;
+                            // non-null whenever [_statusLoaded] gates this
+                            // branch open.
+                            image: _dailyImage!,
                             doneToday: _completedDailyDays.contains(
                               dayKey(_dailyDate),
                             ),
-                            inProgress: _dailyRunCredit != null,
-                            // A fresh start always credits today; an in-progress
-                            // run only when it was begun today (a
-                            // yesterday-begun run blooms yesterday's pot, so the
-                            // card must not promise today's).
-                            bloomsToday:
-                                _dailyRunCredit == null ||
-                                _dailyRunCredit == dayKey(_dailyDate),
-                            onPlay: () => _playDaily(daily),
+                            inProgress: _dailyRunSize != null,
+                            onPlay: () => _playDaily(_dailyImage!),
                           ),
                           // More air than the cards' 10: the streak reads
                           // as its own section, not a card footnote (owner
@@ -477,22 +494,15 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
   }
 }
 
-/// The run the home continue card shows: the newest unfinished run, under
-/// two page rules. [excludedDailyId] — today's painting, passed ONLY while
-/// the daily card above already offers Continue for it — is skipped so one
-/// painting never wears two action cards. Fully placed runs (a finish
-/// whose completion record never landed; opening one just replays the
-/// recording) are skipped so the card never advertises "N of N pieces" as
-/// something to continue.
+/// The run the home continue card shows: the newest unfinished run.
+/// Fully placed runs (a finish whose completion record never landed;
+/// opening one just replays the recording) are skipped so the card never
+/// advertises "N of N pieces" as something to continue. The daily
+/// challenge cannot appear here: its run lives in the private slot,
+/// outside every library scan.
 @visibleForTesting
-InProgressRun? continueRunFrom(
-  List<InProgressRun> runs, {
-  String? excludedDailyId,
-}) {
+InProgressRun? continueRunFrom(List<InProgressRun> runs) {
   for (final run in runs) {
-    if (run.image.id == excludedDailyId) {
-      continue;
-    }
     if (run.placedCount >= run.size.pieceCount) {
       continue;
     }
@@ -502,7 +512,7 @@ InProgressRun? continueRunFrom(
 }
 
 /// The horizontally scrolling filter row: "All" + one chip per non-empty
-/// category. The selected chip speaks the v9 live-control grammar: flame
+/// category. The selected chip speaks the v8 live-control grammar: flame
 /// fill plus the hard espresso offset shadow.
 class _CategoryChipRow extends StatelessWidget {
   const _CategoryChipRow({
@@ -575,7 +585,7 @@ class _FilterChip extends StatelessWidget {
   /// so the lift reads at pill size.
   static const _selectedShadow = BoxShadow(
     color: StudioColors.cardShadow,
-    offset: Offset(3, 3),
+    offset: Offset(2, 2),
   );
 
   @override

@@ -113,19 +113,19 @@ void main() {
     expect(find.bySemanticsLabel('Puzzle board, resumed'), findsOneWidget);
   });
 
-  testWidgets('a crediting daily run is left to the daily card', (
+  testWidgets("a library run of today's painting is not special", (
     tester,
   ) async {
+    // The challenge lives in its own slot (owner ruling, 2026-12-02), so a
+    // LIBRARY save of the same painting is plain play: newest run wins the
+    // continue card like any other, and the daily card still offers Begin.
     final other = others.first;
     SharedPreferences.setMockInitialValues({
-      // The daily's own run is the newest save by far, and (startedDay ==
-      // today) it credits a pot — the daily card owns it...
       seedSaveKey(daily, puzzleSizes[0]): resumableSeed(
         puzzleSizes[0],
         startedDay: dayKey(now),
         savedAt: DateTime(2026, 11, 2, 12),
       ),
-      // ...so the card must skip it for the older non-daily run.
       seedSaveKey(other, puzzleSizes[0]): resumableSeed(
         puzzleSizes[0],
         savedAt: DateTime(2026, 11, 1, 9),
@@ -135,34 +135,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.descendant(of: continueCard(), matching: find.text(other.title)),
+      find.descendant(of: continueCard(), matching: find.text(daily.title)),
       findsOneWidget,
     );
-    // The daily card still owns its own run: it offers Continue (its only
-    // state marker — the status text is gone, owner ruling 11-26).
-    expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Continue'), findsNothing);
   });
 
-  testWidgets('only a crediting daily run, card stays hidden', (tester) async {
-    SharedPreferences.setMockInitialValues({
-      seedSaveKey(daily, puzzleSizes[0]): resumableSeed(
-        puzzleSizes[0],
-        startedDay: dayKey(now),
-        savedAt: DateTime(2026, 11, 2, 12),
-      ),
-    });
-    await pumpSelectScreen(tester, clock: () => now);
-    await tester.pumpAndSettle();
-
-    expect(continueCard(), findsNothing);
-  });
-
-  testWidgets("a NON-crediting run of today's daily still gets the card", (
+  testWidgets("a lone library run of today's painting still gets the card", (
     tester,
   ) async {
-    // Begun weeks ago from a category, so dailyCreditDay rejects it: the
-    // daily card offers Begin — without the card, the most recently
-    // played run would have no resume surface on home all day.
+    // Without the card, the most recently played run would have no resume
+    // surface on home all day — the daily card's Begin starts the
+    // challenge fresh, never this run.
     SharedPreferences.setMockInitialValues({
       seedSaveKey(daily, puzzleSizes[0]): resumableSeed(
         puzzleSizes[0],
@@ -291,17 +276,10 @@ void main() {
     InProgressRun runOf(PuzzleImage image, {int placed = 0}) =>
         InProgressRun(image: image, size: puzzleSizes[0], placedCount: placed);
     expect(continueRunFrom(const []), isNull);
-    // The daily is skipped only when its id is passed (credit-owned).
-    expect(continueRunFrom([runOf(daily)], excludedDailyId: daily.id), isNull);
+    // A library run of today's painting is plain play and DOES surface —
+    // the challenge's own run lives in the private slot and never reaches
+    // this list (owner ruling, 2026-12-02).
     expect(continueRunFrom([runOf(daily)])!.image.id, daily.id);
-    expect(
-      continueRunFrom([
-        runOf(daily),
-        runOf(others[0]),
-        runOf(others[1]),
-      ], excludedDailyId: daily.id)!.image.id,
-      others[0].id,
-    );
     // Fully placed runs never surface.
     expect(
       continueRunFrom([

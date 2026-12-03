@@ -51,7 +51,7 @@ void main() {
       // The motivating case: a white-heavy snow photo, hard to see on the
       // current tan. test_photo is the colorful control.
       final snowPieces = await cutPieces(
-        'assets/images/landscapes/snowcapped_lake.webp',
+        'assets/images/landscapes/snowy_pine_valley.webp',
         7,
       );
       final controlPieces = await cutPieces('assets/images/test_photo.jpg', 11);

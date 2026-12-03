@@ -91,11 +91,87 @@ void main() {
     expect(await store.completedDays(), isEmpty);
   });
 
+  group('played images', () {
+    const playedKey = 'flutter.daily.playedImages';
+
+    test('stores paintings and reads them back after a cold start', () async {
+      expect(await store.markImagePlayed('lake'), isTrue);
+      expect(await store.markImagePlayed('cabin'), isTrue);
+      SharedPreferences.resetStatic();
+      expect(await store.playedImageIds(), {'lake', 'cabin'});
+    });
+
+    test('marking the same painting twice is a no-op', () async {
+      expect(await store.markImagePlayed('lake'), isTrue);
+      final writesAfterFirst = prefs.writes;
+      expect(await store.markImagePlayed('lake'), isTrue);
+      expect(prefs.writes, writesAfterFirst);
+    });
+
+    test('malformed stored data reads as no paintings', () async {
+      prefs.storage[playedKey] = 'not json';
+      expect(await store.playedImageIds(), isEmpty);
+    });
+
+    test('reports failure when the write is rejected', () async {
+      prefs.onWrite = (_) => false;
+      expect(await store.markImagePlayed('lake'), isFalse);
+    });
+  });
+
+  group('pinned picks', () {
+    const pickKey = 'flutter.daily.pick';
+
+    test('pins survive a cold start', () async {
+      expect(await store.pinPick('2026-11-06', 'lake'), isTrue);
+      SharedPreferences.resetStatic();
+      expect(await store.pinnedPicks(), {'2026-11-06': 'lake'});
+    });
+
+    test('pinning prunes everything older than the day before', () async {
+      await store.pinPick('2026-11-04', 'old');
+      await store.pinPick('2026-11-05', 'yesterday');
+      await store.pinPick('2026-11-06', 'today');
+      // 11-05 stays (the credit grace window); 11-04 is gone.
+      expect(await store.pinnedPicks(), {
+        '2026-11-05': 'yesterday',
+        '2026-11-06': 'today',
+      });
+    });
+
+    test('malformed or wrong-shaped stored data reads as no pins', () async {
+      prefs.storage[pickKey] = 'not json';
+      expect(await store.pinnedPicks(), isEmpty);
+      SharedPreferences.resetStatic();
+      prefs.storage[pickKey] = '["a", "list"]';
+      expect(await store.pinnedPicks(), isEmpty);
+      SharedPreferences.resetStatic();
+      // Non-string values are dropped entry-by-entry, not whole-map.
+      prefs.storage[pickKey] = '{"2026-11-06": 7, "2026-11-05": "kept"}';
+      expect(await store.pinnedPicks(), {'2026-11-05': 'kept'});
+    });
+
+    test('reports failure when the write is rejected', () async {
+      prefs.onWrite = (_) => false;
+      expect(await store.pinPick('2026-11-06', 'lake'), isFalse);
+    });
+  });
+
   test('the in-memory fake matches the contract', () async {
     final fake = InMemoryDailyStreakStore();
     expect(await fake.completedDays(), isEmpty);
     expect(await fake.markCompleted('2026-11-02'), isTrue);
     expect(await fake.markCompleted('2026-11-02'), isTrue);
     expect(await fake.completedDays(), {'2026-11-02'});
+    expect(await fake.markImagePlayed('lake'), isTrue);
+    expect(await fake.playedImageIds(), {'lake'});
+    await fake.pinPick('2026-11-04', 'old');
+    await fake.pinPick('2026-11-05', 'yesterday');
+    await fake.pinPick('2026-11-06', 'today');
+    // Same prune rule as the real store.
+    expect(await fake.pinnedPicks(), {
+      '2026-11-05': 'yesterday',
+      '2026-11-06': 'today',
+    });
   });
 }

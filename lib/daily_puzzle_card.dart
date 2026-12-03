@@ -17,7 +17,6 @@ class DailyPuzzleCard extends StatelessWidget {
     required this.image,
     required this.doneToday,
     required this.inProgress,
-    required this.bloomsToday,
     required this.onPlay,
   });
 
@@ -26,13 +25,12 @@ class DailyPuzzleCard extends StatelessWidget {
   /// Whether today's pot has already bloomed.
   final bool doneToday;
 
-  /// Whether a resumable run of this image still credits a pot.
+  /// Whether today's challenge run sits unfinished in the private daily
+  /// slot — the card offers Continue for it. The slot model keeps the
+  /// rule line honest in every pending state: Begin starts fresh and
+  /// Continue resumes today's own run, so finishing either always blooms
+  /// today's pot.
   final bool inProgress;
-
-  /// Whether finishing (a fresh start, or the resumable run) blooms TODAY's
-  /// pot. False for a run begun yesterday — its bloom belongs to yesterday,
-  /// so the rule line must not promise today's.
-  final bool bloomsToday;
 
   final VoidCallback onPlay;
 
@@ -63,14 +61,13 @@ class DailyPuzzleCard extends StatelessWidget {
           )
         else ...[
           Semantics(label: _statusText(), child: const SizedBox.shrink()),
-          if (bloomsToday)
-            // The rule players otherwise trip over: only this painting
-            // clicks today's streak piece in. Muted (v9 `.daily p`) — the
-            // flame on this card belongs to the eyebrow and Begin alone.
-            Text(
-              "Finish it and today's piece clicks in.",
-              style: theme.textTheme.bodySmall,
-            ),
+          // The rule players otherwise trip over: only this challenge
+          // clicks today's streak piece in. Muted (v8 `.daily p`) — the
+          // flame on this card belongs to the eyebrow and Begin alone.
+          Text(
+            "Finish it and today's piece clicks in.",
+            style: theme.textTheme.bodySmall,
+          ),
         ],
       ],
       onTap: onPlay,
@@ -250,4 +247,3 @@ class DailyStreakRow extends StatelessWidget {
     return day.isAfter(today) ? '$name: upcoming' : '$name: not done';
   }
 }
-

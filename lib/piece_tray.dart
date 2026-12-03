@@ -159,7 +159,7 @@ class PieceTray extends PositionComponent
     );
     add(_background);
 
-    // The drawer's top rule (v9 `.trayband`): the one espresso line that
+    // The drawer's top rule (v8 `.trayband`): the one espresso line that
     // separates the tray from the board surface.
     _topRule = RectangleComponent(
       size: Vector2(size.x, _topRuleHeight),

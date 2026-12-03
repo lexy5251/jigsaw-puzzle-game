@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'analytics.dart';
 import 'app_settings.dart';
 import 'daily_puzzle.dart';
+import 'daily_run.dart';
+import 'daily_streak.dart';
 import 'game_screen.dart';
 import 'puzzle_catalog.dart';
 import 'puzzle_completion.dart';
@@ -38,7 +40,23 @@ Future<PuzzleSaveState?> _intactSaveFor(
 /// Width-mismatched (or pre-stamp) saves fall back to the sheet instead.
 Future<bool> _canResumeDirectly(PuzzleImage image, PuzzleSize size) async {
   final save = await _intactSaveFor(image, size);
-  return save != null && save.boardWidth == catalogImageWidth;
+  return save?.resumableAtCurrentResolution ?? false;
+}
+
+/// The daily card's Continue bar: today's slot run of the launched
+/// painting at the size the card promised. Anything else (slot gone,
+/// stale, another painting after a catalog reshuffle, resized, other size)
+/// falls back to the sheet, where the only button is an honest fresh
+/// Start.
+Future<bool> _canResumeDailyDirectly(
+  PuzzleImage image,
+  PuzzleSize size,
+  DateTime now,
+) async {
+  final slot = await loadDailyRun(_saveStore);
+  return slot != null &&
+      dailyRunResumable(slot, now, image.id) &&
+      slot.size == size;
 }
 
 /// Sizes of [image] that have a saved game to resume.
@@ -83,24 +101,32 @@ var _launchInFlight = false;
 /// size, or null when the sheet was dismissed or the host screen removed.
 Future<PuzzleSize?> _pickSizeFromSheet(
   BuildContext context,
-  PuzzleImage image,
-) async {
+  PuzzleImage image, {
+  required bool daily,
+}) async {
   // Resolve each size's state BEFORE opening the sheet, so the sheet
   // itself stays plain synchronous UI (an async lookup inside its build
-  // would re-trigger itself on every rebuild).
-  final inProgressSizes = await _savedSizesFor(image);
-  final completedSizes = await _completedSizesFor(image);
+  // would re-trigger itself on every rebuild). The daily challenge is its
+  // own world: its sheet shows no library statuses — every size is a
+  // plain fresh Start (a resumable slot never reaches the sheet; the card
+  // offers Continue and resumes it directly).
+  final inProgressSizes = daily
+      ? const <PuzzleSize>{}
+      : await _savedSizesFor(image);
+  final completedSizes = daily
+      ? const <PuzzleSize>{}
+      : await _completedSizesFor(image);
   if (!context.mounted) {
     return null;
   }
 
   final choice = showModalBottomSheet<PuzzleSize>(
     context: context,
-    // The sheet paints its own floating card (v9 `.sheetcard`); the route
-    // contributes nothing but the warm scrim.
+    // The sheet paints its own floating card (v8 `.sheetcard`); the route
+    // contributes nothing but the scrim.
     backgroundColor: Colors.transparent,
     elevation: 0,
-    // The v9 dim: the warm scrim at 35%, not Material's cold black.
+    // The v8 dim: the ink scrim at 35%, not Material's cold black.
     barrierColor: StudioColors.scrim.withValues(alpha: 0.35),
     // The default half-screen cap would crowd out the framed preview. The
     // height cap moves inside the sheet (a LayoutBuilder), so it tracks
@@ -164,19 +190,52 @@ Future<PuzzleFlowRequest?> startPuzzleFlow(
     if (!context.mounted) {
       return null;
     }
+    // The daily challenge plays in its own private slot; only its FIRST
+    // screen is the challenge — "Next puzzle" hops below are plain
+    // library runs.
+    final isDaily = source == LaunchSource.daily;
     final PuzzleSize? pickedSize;
-    if (resumeSize != null && await _canResumeDirectly(image, resumeSize)) {
+    final canResume =
+        resumeSize != null &&
+        (isDaily
+            ? await _canResumeDailyDirectly(
+                image,
+                resumeSize,
+                (clock ?? DateTime.now)(),
+              )
+            : await _canResumeDirectly(image, resumeSize));
+    if (canResume) {
       pickedSize = resumeSize;
     } else {
       if (!context.mounted) {
         return null;
       }
-      pickedSize = await _pickSizeFromSheet(context, image);
+      pickedSize = await _pickSizeFromSheet(context, image, daily: isDaily);
     }
     // The sheet can be dismissed, or the host screen removed while it is
     // open.
     if (pickedSize == null || !context.mounted) {
       return null;
+    }
+    if (isDaily && !canResume) {
+      // The player committed to a FRESH challenge: whatever sits in the
+      // slot (yesterday's spared run, a reshuffled painting's leftovers)
+      // must not be resurrected by the game's load — a "Start" button that
+      // silently resumes is the exact bug the slot model was built
+      // against, and a size-matching leftover would otherwise restore.
+      await _saveStore.delete(dailyRunSaveKey);
+      // Second chance for the day's pin (best-effort at resolve time): a
+      // run without its pin would later be disowned — the sweep and the
+      // credit rule fall back to the raw seeded pick and mismatch. Never
+      // overwrites an existing pin: a stale pre-midnight card must not
+      // rebrand a day whose pick is already settled.
+      const streakStore = SharedPreferencesDailyStreakStore();
+      if (!(await streakStore.pinnedPicks()).containsKey(startedDay)) {
+        await streakStore.pinPick(startedDay, image.id);
+      }
+      if (!context.mounted) {
+        return null;
+      }
     }
     // Rebound: [pickedSize]'s promotion does not carry into the route
     // builder closure below (it is assigned inside this try), but an
@@ -202,6 +261,7 @@ Future<PuzzleFlowRequest?> startPuzzleFlow(
             size: selectedSize,
             clock: clock,
             startedDay: startedDay,
+            isDailyChallenge: launchSource == LaunchSource.daily,
             settings: settings,
             catalogs: catalogs,
           ),
@@ -327,7 +387,7 @@ class _PuzzleSizePickerState extends State<_PuzzleSizePicker> {
           final maxSheetHeight = viewport.maxHeight * 0.75;
           return ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxSheetHeight),
-            // The v9 sheet is a floating sticker card, not an edge-to-edge
+            // The v8 sheet is a floating sticker card, not an edge-to-edge
             // sheet: breathing room on all sides, the full border, and the
             // deepest card shadow in the app (it covers the board).
             child: Container(
@@ -348,7 +408,7 @@ class _PuzzleSizePickerState extends State<_PuzzleSizePicker> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // The grab handle (v9 `.grab`) — pure decoration.
+                  // The grab handle (v8 `.grab`) — pure decoration.
                   ExcludeSemantics(
                     child: Center(
                       child: Container(
@@ -494,7 +554,7 @@ class _SizeOption extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: _radius,
       side: selected
-          // The picked row rings in flame (v9 `.srow.sel`).
+          // The picked row rings in flame (v8 `.srow.sel`).
           ? const BorderSide(color: StudioColors.tomato, width: 2.5)
           : const BorderSide(color: StudioColors.structureInk, width: 2),
     );
@@ -504,10 +564,11 @@ class _SizeOption extends StatelessWidget {
       // the sided shape would stroke it twice.
       decoration: ShapeDecoration(
         shape: const RoundedRectangleBorder(borderRadius: _radius),
-        // The selected lift is flame too — ring and shadow speak as one.
+        // The selected lift is flame too — ring and shadow speak as one
+        // (v8 `.srow.sel`: 3,3 flame).
         shadows: selected
             ? const [
-                BoxShadow(color: StudioColors.tomato, offset: Offset(2, 3)),
+                BoxShadow(color: StudioColors.tomato, offset: Offset(3, 3)),
               ]
             : const [],
       ),
@@ -563,7 +624,7 @@ class _SizeOption extends StatelessWidget {
                         '${size.columns}x${size.rows}',
                     child: const Text(
                       statusInProgressLabel,
-                      // Live state speaks flame (v9 status grammar) …
+                      // Live state speaks flame (v8 status grammar) …
                       style: TextStyle(color: StudioColors.tomato),
                     ),
                   )

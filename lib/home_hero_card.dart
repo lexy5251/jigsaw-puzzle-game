@@ -138,7 +138,7 @@ class HomeHeroCard extends StatelessWidget {
 
 /// The hero cards' compact action button — one definition, two voices:
 /// flame for the day's call to action (Begin), [ghost] cream for the
-/// quieter Resume (v9 `.btn.ghost`). Both carry the hard press shadow,
+/// quieter Resume (v8 `.btn.ghost`). Both carry the hard press shadow,
 /// a step shallower than full-width buttons at this compact size.
 class HeroCardButton extends StatelessWidget {
   const HeroCardButton({

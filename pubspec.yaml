@@ -78,14 +78,14 @@ flutter:
 
   # Bundled OFL fonts (licenses alongside the files in assets/fonts/).
   fonts:
-    - family: Rokkitt
+    - family: Fredoka
       fonts:
-        - asset: assets/fonts/Rokkitt-SemiBold.ttf
+        - asset: assets/fonts/Fredoka-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Rokkitt-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/Rokkitt-ExtraBold.ttf
-          weight: 800
+    - family: Silkscreen
+      fonts:
+        - asset: assets/fonts/Silkscreen-Regular.ttf
+          weight: 400
     - family: Nunito
       fonts:
         - asset: assets/fonts/Nunito-Regular.ttf

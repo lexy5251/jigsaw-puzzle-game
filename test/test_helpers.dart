@@ -103,13 +103,15 @@ Vector2 grid6x4Home(int index) =>
     Vector2(index % 6 * grid6x4PieceWidth, index ~/ 6 * grid6x4PieceHeight);
 
 /// One loose piece at its target; a settle completes the puzzle.
-PuzzleSaveState singleLoosePieceSave({String? startedDay}) => PuzzleSaveState(
-  trayPieceIndexes: const [],
-  lockedPieceIndexes: const [],
-  loosePiecePositions: {0: Vector2.zero()},
-  startedDay: startedDay,
-  boardWidth: testPhotoWidth,
-);
+PuzzleSaveState singleLoosePieceSave({String? startedDay, String? imageId}) =>
+    PuzzleSaveState(
+      trayPieceIndexes: const [],
+      lockedPieceIndexes: const [],
+      loosePiecePositions: {0: Vector2.zero()},
+      startedDay: startedDay,
+      imageId: imageId,
+      boardWidth: testPhotoWidth,
+    );
 
 /// A mid-way snapshot: the first [placed] pieces locked in place, the rest
 /// in the tray.
@@ -117,6 +119,7 @@ PuzzleSaveState partiallyPlacedSave(
   int pieceCount, {
   required int placed,
   String? startedDay,
+  String? imageId,
   int? boardWidth,
   DateTime? savedAt,
 }) => PuzzleSaveState(
@@ -124,6 +127,7 @@ PuzzleSaveState partiallyPlacedSave(
   lockedPieceIndexes: [for (var i = 0; i < placed; i++) i],
   loosePiecePositions: const {},
   startedDay: startedDay,
+  imageId: imageId,
   boardWidth: boardWidth,
   savedAt: savedAt,
 );
@@ -134,12 +138,14 @@ PuzzleSaveState partiallyPlacedSave(
 PuzzleSaveState fullTraySave(
   int pieceCount, {
   String? startedDay,
+  String? imageId,
   int? boardWidth,
   DateTime? savedAt,
 }) => partiallyPlacedSave(
   pieceCount,
   placed: 0,
   startedDay: startedDay,
+  imageId: imageId,
   boardWidth: boardWidth,
   savedAt: savedAt,
 );
@@ -347,7 +353,8 @@ bool previewEnabled(String envVar) => Platform.environment[envVar] == '1';
 /// studio type instead of the test-default Ahem boxes.
 Future<void> loadStudioFonts() async {
   const families = {
-    'Rokkitt': ['Rokkitt-SemiBold', 'Rokkitt-Bold', 'Rokkitt-ExtraBold'],
+    'Fredoka': ['Fredoka-SemiBold'],
+    'Silkscreen': ['Silkscreen-Regular'],
     'Nunito': [
       'Nunito-Regular',
       'Nunito-SemiBold',
@@ -848,6 +855,7 @@ Future<JigsawGame> bootGameScreen(
   GameSounds Function()? soundsFactory,
   GameHaptics? haptics,
   PuzzleCatalogs catalogs = const PuzzleCatalogs(),
+  bool isDailyChallenge = false,
 }) async {
   late JigsawGame game;
   await tester.runAsync(() async {
@@ -861,6 +869,7 @@ Future<JigsawGame> bootGameScreen(
           soundsFactory: soundsFactory,
           haptics: haptics,
           catalogs: catalogs,
+          isDailyChallenge: isDailyChallenge,
         ),
       ),
     );

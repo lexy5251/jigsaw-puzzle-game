@@ -1064,16 +1064,22 @@ class _ParcelFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: 114,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          const Positioned.fill(
-            child: CustomPaint(painter: TiedParcelPainter()),
-          ),
-          Positioned(left: 1, top: 1, child: _NumberTag(number: number)),
-        ],
+    // RepaintBoundary, not just shouldRepaint=false: the wobble/tear
+    // Transforms above repaint their whole subtree every animation frame,
+    // and the gift's dot grid is the most expensive paint on this screen.
+    // The boundary caches it as a layer the transforms merely re-composite.
+    return RepaintBoundary(
+      child: SizedBox.square(
+        dimension: 114,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Positioned.fill(
+              child: CustomPaint(painter: TiedParcelPainter()),
+            ),
+            Positioned(left: 1, top: 1, child: _NumberTag(number: number)),
+          ],
+        ),
       ),
     );
   }
@@ -1114,8 +1120,8 @@ class _MysteryCard extends StatelessWidget {
                       child: Text(
                         '?',
                         style: TextStyle(
-                          fontFamily: 'Rokkitt',
-                          fontWeight: FontWeight.w800,
+                          fontFamily: displayFontFamily,
+                          fontWeight: displayFontWeight,
                           fontSize: 54,
                           color: StudioColors.structureInk,
                         ),
@@ -1142,8 +1148,8 @@ class _MysteryCard extends StatelessWidget {
                       child: Text(
                         'PLAY',
                         style: TextStyle(
-                          fontFamily: 'Rokkitt',
-                          fontWeight: FontWeight.w800,
+                          fontFamily: displayFontFamily,
+                          fontWeight: displayFontWeight,
                           fontSize: 14,
                           letterSpacing: 1.5,
                           color: StudioColors.onTomato,
@@ -1192,21 +1198,28 @@ class _HintPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The v9 `.tapopen` pill: flame Rokkitt word on a bordered cream pill.
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-      decoration: BoxDecoration(
-        color: StudioColors.card,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: StudioColors.structureInk, width: 2.5),
-        boxShadow: const [PaintedCard.groundShadow],
-      ),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          fontFamily: 'Rokkitt',
+    // The v8 `.tapopen` pill: a flame pill wearing the compact button's
+    // straight press shadow (ButtonShadow, same as the hero cards), white
+    // display word.
+    return ButtonShadow(
+      offset: const Offset(0, 3),
+      radius: const Radius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        decoration: const BoxDecoration(
           color: StudioColors.tomato,
-          fontWeight: FontWeight.w800,
+          borderRadius: BorderRadius.all(Radius.circular(999)),
+          border: Border.fromBorderSide(
+            BorderSide(color: StudioColors.structureInk, width: 2.5),
+          ),
+        ),
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            fontFamily: displayFontFamily,
+            color: StudioColors.onTomato,
+            fontWeight: displayFontWeight,
+          ),
         ),
       ),
     );
@@ -1220,7 +1233,7 @@ class _NumberTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The v9 `.snum` badge: a plain bordered circle, no shadow — tiny tags
+    // The v8 `.snum` badge: a plain bordered circle, no shadow — tiny tags
     // dropped the lift so only real cards cast it.
     return Container(
       width: 26,
@@ -1234,8 +1247,8 @@ class _NumberTag extends StatelessWidget {
       child: Text(
         '$number',
         style: const TextStyle(
-          fontFamily: 'Rokkitt',
-          fontWeight: FontWeight.w800,
+          fontFamily: displayFontFamily,
+          fontWeight: displayFontWeight,
           fontSize: 12,
           color: StudioColors.ink,
         ),
@@ -1249,7 +1262,7 @@ class _DoneCheck extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The v9 `.scheck`: a flame disc, check in the pale flame text ink.
+    // The v8 `.scheck`: a flame disc, check in the pale flame text ink.
     return Container(
       width: 24,
       height: 24,
@@ -1294,7 +1307,7 @@ class _EraTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The v9 `.sera` tag: shadow-less like the number badge, ink word.
+    // The v8 `.sera` tag: shadow-less like the number badge, ink word.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
       decoration: BoxDecoration(
@@ -1344,8 +1357,8 @@ class _EndCircle extends StatelessWidget {
               'THE\nEND',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Rokkitt',
-                fontWeight: FontWeight.w800,
+                fontFamily: displayFontFamily,
+                fontWeight: displayFontWeight,
                 fontSize: 12,
                 height: 1.1,
                 color: StudioColors.mutedInk,
@@ -1398,8 +1411,8 @@ class _EndPlaque extends StatelessWidget {
             Text(
               'THE END',
               style: TextStyle(
-                fontFamily: 'Rokkitt',
-                fontWeight: FontWeight.w800,
+                fontFamily: displayFontFamily,
+                fontWeight: displayFontWeight,
                 fontSize: 22,
                 letterSpacing: 1,
                 color: StudioColors.ink,

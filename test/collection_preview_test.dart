@@ -17,6 +17,7 @@ import 'package:jigsaw_puzzle/piece_shapes.dart';
 import 'package:jigsaw_puzzle/puzzle_catalog.dart';
 import 'package:jigsaw_puzzle/puzzle_completion.dart';
 import 'package:jigsaw_puzzle/studio_surfaces.dart';
+import 'package:jigsaw_puzzle/studio_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
@@ -156,8 +157,8 @@ void main() {
         tester,
         Stack(
           children: [
-            // Stands in for the blurred board: the default tan backdrop.
-            Container(color: const Color(0xFFE7DABD)),
+            // Stands in for the blurred board: the default backdrop.
+            Container(color: StudioColors.board),
             CompletionCard(
               image: finished,
               pieceCount: 100,

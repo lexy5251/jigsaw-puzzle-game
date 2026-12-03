@@ -203,7 +203,7 @@ class VintageTabItem {
   final String tooltip;
 }
 
-/// The v9 bottom bar: one cream sticker card holding the four tab words;
+/// The v8 bottom bar: one white sticker card holding the four tab words;
 /// the live tab is a flame pill with its own ink border. Replaces the
 /// Material NavigationBar (icons retired with the vintage lock).
 class VintageTabBar extends StatelessWidget {
@@ -292,15 +292,15 @@ class _TabPill extends StatelessWidget {
   );
 
   static const _selectedLabel = TextStyle(
-    fontFamily: 'Rokkitt',
-    fontWeight: FontWeight.w800,
+    fontFamily: displayFontFamily,
+    fontWeight: displayFontWeight,
     fontSize: 12,
     color: StudioColors.onTomato,
   );
 
   static const _restingLabel = TextStyle(
-    fontFamily: 'Rokkitt',
-    fontWeight: FontWeight.w800,
+    fontFamily: displayFontFamily,
+    fontWeight: displayFontWeight,
     fontSize: 12,
     color: StudioColors.ink,
   );

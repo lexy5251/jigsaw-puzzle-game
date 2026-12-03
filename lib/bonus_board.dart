@@ -216,7 +216,7 @@ class _BonusBoardCardState extends State<BonusBoardCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // A quiet tan board zone, not a sticker card (v9 `.bonuscard`): this IS
+    // A quiet tan board zone, not a sticker card (v8 `.bonuscard`): this IS
     // a play board, and the board-calm gate keeps the chunky chrome off it.
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),

@@ -27,17 +27,25 @@ void main() {
       for (final i in indexes) puzzleSizes[i],
     };
     // Fresh puzzle: the smallest size.
-    expect(initialSheetSize(inProgress: at([]), completed: at([])),
-        puzzleSizes[0]);
+    expect(
+      initialSheetSize(inProgress: at([]), completed: at([])),
+      puzzleSizes[0],
+    );
     // A saved run wins, even when smaller sizes are untouched.
-    expect(initialSheetSize(inProgress: at([2]), completed: at([0])),
-        puzzleSizes[2]);
+    expect(
+      initialSheetSize(inProgress: at([2]), completed: at([0])),
+      puzzleSizes[2],
+    );
     // No run: the first size not finished yet.
-    expect(initialSheetSize(inProgress: at([]), completed: at([0, 1])),
-        puzzleSizes[2]);
+    expect(
+      initialSheetSize(inProgress: at([]), completed: at([0, 1])),
+      puzzleSizes[2],
+    );
     // Everything finished: back to the smallest.
-    expect(initialSheetSize(inProgress: at([]), completed: at([0, 1, 2, 3])),
-        puzzleSizes[0]);
+    expect(
+      initialSheetSize(inProgress: at([]), completed: at([0, 1, 2, 3])),
+      puzzleSizes[0],
+    );
   });
 
   setUp(() {
@@ -105,7 +113,9 @@ void main() {
       expect(find.text('Test Photo · 25 pieces'), findsNothing);
 
       // Simulate Flame's completion notification after navigating from the
-      // catalog. Daily credit must use the selection screen's fixed date.
+      // catalog. A GRID launch is plain library play: even on a day when
+      // this painting IS the challenge, it credits no streak day — only
+      // the daily card's own slot run does (owner ruling, 2026-12-02).
       expect(await game.onCompleted!(), isTrue);
       await tester.pump(GameScreen.completionRevealDelay);
       await tester.pump(CompletionCard.fadeDuration);
@@ -114,7 +124,7 @@ void main() {
       await tester.pump();
       expect(
         await const SharedPreferencesDailyStreakStore().completedDays(),
-        dailyMatchesCatalog ? {dayKey(now)} : isEmpty,
+        isEmpty,
       );
 
       // The completion card covers the app bar, so the exit is its own
@@ -155,10 +165,7 @@ void main() {
       final sheet = find.byType(BottomSheet);
       expect(sheet, findsOneWidget);
       expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text('Alpine Lake Morning'),
-        ),
+        find.descendant(of: sheet, matching: find.text('Alpine Lake Morning')),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -192,50 +199,46 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the pre-selected saved size is revealed in a short window',
-    (tester) async {
-      tester.view.physicalSize = const Size(800, 400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('the pre-selected saved size is revealed in a short window', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      final now = DateTime(2027, 2, 21, 14);
-      // A save on the last size — the row deepest below the list's fold.
-      final saved = puzzleSizes.last;
-      SharedPreferences.setMockInitialValues({
-        puzzleSaveKey(
-          imageId: 'alpine-lakes-panorama',
-          columns: saved.columns,
-          rows: saved.rows,
-        ): fullTraySave(
-          saved.pieceCount,
-          startedDay: '2027-02-21',
-        ).toJsonString(),
-      });
-      await pumpSelectScreen(tester, clock: () => now);
+    final now = DateTime(2027, 2, 21, 14);
+    // A save on the last size — the row deepest below the list's fold.
+    final saved = puzzleSizes.last;
+    SharedPreferences.setMockInitialValues({
+      puzzleSaveKey(
+        imageId: 'alpine-lakes-panorama',
+        columns: saved.columns,
+        rows: saved.rows,
+      ): fullTraySave(
+        saved.pieceCount,
+        startedDay: '2027-02-21',
+      ).toJsonString(),
+    });
+    await pumpSelectScreen(tester, clock: () => now);
 
-      final landscapesChip = find.text('Landscapes');
-      await scrollSelectScreenTo(tester, landscapesChip);
-      await tester.tap(landscapesChip);
-      await tester.pumpAndSettle();
+    final landscapesChip = find.text('Landscapes');
+    await scrollSelectScreenTo(tester, landscapesChip);
+    await tester.tap(landscapesChip);
+    await tester.pumpAndSettle();
 
-      final catalogImage = catalogPuzzleCard('alpine-lakes-panorama');
-      await scrollSelectScreenTo(tester, catalogImage);
-      await tester.tap(catalogImage);
-      await tester.pumpAndSettle();
+    final catalogImage = catalogPuzzleCard('alpine-lakes-panorama');
+    await scrollSelectScreenTo(tester, catalogImage);
+    await tester.tap(catalogImage);
+    await tester.pumpAndSettle();
 
-      // The sheet must open with the resumable row scrolled into view —
-      // not hidden below the fold while the button already names it.
-      expect(
-        find.text('Resume · ${saved.pieceCount} pieces'),
-        findsOneWidget,
-      );
-      final savedRow = find.bySemanticsIdentifier(
-        'puzzle-size-alpine-lakes-panorama-'
-        '${saved.columns}x${saved.rows}',
-      );
-      expect(savedRow.hitTestable(), findsOneWidget);
-    },
-  );
+    // The sheet must open with the resumable row scrolled into view —
+    // not hidden below the fold while the button already names it.
+    expect(find.text('Resume · ${saved.pieceCount} pieces'), findsOneWidget);
+    final savedRow = find.bySemanticsIdentifier(
+      'puzzle-size-alpine-lakes-panorama-'
+      '${saved.columns}x${saved.rows}',
+    );
+    expect(savedRow.hitTestable(), findsOneWidget);
+  });
 }

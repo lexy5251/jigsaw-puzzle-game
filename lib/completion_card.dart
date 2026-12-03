@@ -85,9 +85,9 @@ class CompletionCard extends StatelessWidget {
                 // just for fingers.
                 ModalBarrier(
                   dismissible: false,
-                  // The warm scrim (owner's pick over the mockup's gray-brown): dims
-                  // the board just enough that the finished painting
-                  // still glows through the blur.
+                  // The v8 ink dim (the warm scrim retired with the v3
+                  // no-warm purge): dims the board just enough that the
+                  // finished painting still shows through the blur.
                   color: StudioColors.scrim.withValues(alpha: 0.30 * t),
                 ),
                 // Intangible until fully faded in: Opacity never blocks
@@ -239,7 +239,7 @@ class CompletionCard extends StatelessWidget {
             : '$piecesEarned new pieces are waiting in your Collection.',
         textAlign: TextAlign.center,
         // Full ink, unlike the muted count above it: this is the line
-        // that sends the player somewhere (v9 mock).
+        // that sends the player somewhere (v8 mock).
         style: Theme.of(
           context,
         ).textTheme.bodySmall?.copyWith(color: StudioColors.ink),
@@ -390,12 +390,12 @@ class CompletionCard extends StatelessWidget {
       ),
     );
     return [
-      // The vintage palette's warm corner: mustard and cinnamon (the
-      // flowers/food category accents) around the two chrome tokens.
-      speck(9, const Color(0xFFC9962E), top: 90, left: 48),
+      // The FillGood candy corner: butter and lavender join the two chrome
+      // tokens (v8's accent quartet).
+      speck(9, StudioColors.butter, top: 90, left: 48),
       speck(7, StudioColors.tomato, top: 60, right: 70),
       speck(8, StudioColors.rose, top: 150, right: 36),
-      speck(6, const Color(0xFFA8784A), top: 170, left: 32),
+      speck(6, StudioColors.lavender, top: 170, left: 32),
     ];
   }
 }

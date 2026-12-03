@@ -21,6 +21,7 @@ import 'app_settings.dart';
 import 'bonus_track.dart';
 import 'completion_card.dart';
 import 'daily_puzzle.dart';
+import 'daily_run.dart';
 import 'daily_streak.dart';
 import 'game_haptics.dart';
 import 'game_sounds.dart';
@@ -54,6 +55,7 @@ class GameScreen extends StatefulWidget {
     this.haptics,
     this.clock,
     this.startedDay,
+    this.isDailyChallenge = false,
     this.settings = const AppSettings(),
     this.catalogs = const PuzzleCatalogs(),
     this.trayColumns = trayVisibleColumns,
@@ -97,6 +99,12 @@ class GameScreen extends StatefulWidget {
   /// a size sheet left open across midnight cannot shift the credited day.
   /// Defaults to the day this screen opens.
   final String? startedDay;
+
+  /// Whether this run IS the daily challenge: it plays in the private
+  /// daily slot instead of a library save, and its finish is the ONLY
+  /// thing that credits the streak — library runs of the same painting
+  /// are plain play (owner ruling, 2026-12-02).
+  final bool isDailyChallenge;
 
   /// Delay between the last piece locking and the completion card's
   /// reveal — the in-game glow (0.9s) plays out first. Tests pump this
@@ -174,11 +182,13 @@ class _GameScreenState extends State<GameScreen> {
 
   DateTime get _now => (widget.clock ?? DateTime.now)();
 
-  String get _saveKey => puzzleSaveKey(
-    imageId: widget.image.id,
-    columns: widget.size.columns,
-    rows: widget.size.rows,
-  );
+  String get _saveKey => widget.isDailyChallenge
+      ? dailyRunSaveKey
+      : puzzleSaveKey(
+          imageId: widget.image.id,
+          columns: widget.size.columns,
+          rows: widget.size.rows,
+        );
 
   JigsawGame _createGame() {
     late final JigsawGame game;
@@ -197,6 +207,17 @@ class _GameScreenState extends State<GameScreen> {
       saveStore: _saveStore,
       saveKey: _saveKey,
       startedDay: widget.startedDay ?? dayKey(_now),
+      imageId: widget.image.id,
+      // The slot's shared save key would deal every daily the identical
+      // piece cut; seeding from the painting's library key instead keeps
+      // the daily's cut per-painting (and equal to its library cut), while
+      // staying re-derivable on resume. Library runs: same value as their
+      // save key, so passing it unconditionally changes nothing for them.
+      cutKey: puzzleSaveKey(
+        imageId: widget.image.id,
+        columns: widget.size.columns,
+        rows: widget.size.rows,
+      ),
       clock: widget.clock,
       trayColumns: widget.trayColumns,
       trayMaxThumbnailHeight: widget.trayMaxThumbnailHeight,
@@ -474,20 +495,33 @@ class _GameScreenState extends State<GameScreen> {
     // write so their reads cannot interleave in the preferences cache.
     final dailyRecorded = await _recordDailyCompletion(game.runStartedDay);
 
+    // The daily challenge leaves NO library trace (owner ruling,
+    // 2026-12-02): no completion record, so the painting shows in no
+    // Finished tab, keeps no "Completed" size row, funds no first-finish
+    // piece — and stays replayable from the gallery as a brand-new
+    // puzzle. The streak day (and its streak pieces) is the challenge's
+    // whole reward.
+    //
     // The game keeps its progress save until BOTH records are stored, so a
     // failed daily credit gets the same retry as a failed completion write:
     // resuming the finished save retries it. A day-late retry still credits via
     // the resumed-save grace, and re-marking an already-stored day is a
     // no-op success.
-    final completionRecorded = await completionStore.markCompleted(
-      puzzleCompletionKey(
-        imageId: widget.image.id,
-        columns: widget.size.columns,
-        rows: widget.size.rows,
-      ),
-    );
-    if (completionRecorded) {
-      await _noteEarnedPieces(game, idsBefore: idsBefore, daysBefore: daysBefore);
+    final completionRecorded =
+        widget.isDailyChallenge ||
+        await completionStore.markCompleted(
+          puzzleCompletionKey(
+            imageId: widget.image.id,
+            columns: widget.size.columns,
+            rows: widget.size.rows,
+          ),
+        );
+    if (completionRecorded && dailyRecorded) {
+      await _noteEarnedPieces(
+        game,
+        idsBefore: idsBefore,
+        daysBefore: daysBefore,
+      );
     }
     return dailyRecorded && completionRecorded;
   }
@@ -511,8 +545,14 @@ class _GameScreenState extends State<GameScreen> {
       idsBefore,
       bonusCatalog: widget.catalogs.gifts,
     );
+    // A daily finish wrote no completion record, so its painting must not
+    // count as a first finish here either — only the streak side of the
+    // pot can have moved.
+    final idsAfter = widget.isDailyChallenge
+        ? idsBefore
+        : {...idsBefore, widget.image.id};
     final firstFinishesAfter = galleryFirstFinishCount(
-      {...idsBefore, widget.image.id},
+      idsAfter,
       bonusCatalog: widget.catalogs.gifts,
     );
     // The streak write sequenced just before the completion write may have
@@ -530,9 +570,7 @@ class _GameScreenState extends State<GameScreen> {
         firstFinishesAfter >= journeyUnlockFinishes;
     final trackFull =
         piecesBefore >= widget.catalogs.gifts.length * bonusBoardPieces;
-    final earned = journeyOpened || trackFull
-        ? 0
-        : piecesAfter - piecesBefore;
+    final earned = journeyOpened || trackFull ? 0 : piecesAfter - piecesBefore;
     // The !_showCompletionCard guard: on wedged storage the card can reveal
     // (via its fallback timer) before the writes land — inserting new
     // content into an already-interactive card would shove the action
@@ -574,26 +612,25 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  /// Finishing a daily image at any size blooms the pot of the day the run
-  /// began — the save's stamp (see [dailyCreditDay]). Returns false when a
+  /// Finishing the daily challenge blooms the pot of the day the run
+  /// began — the slot save's stamp (see [dailyRunCreditDay]). A library
+  /// run records no day and is simply done here (owner ruling, 2026-12-02:
+  /// only the challenge's own slot earns the streak). Returns false when a
   /// credit was due but could not be stored. The bloom itself is only shown
   /// on the home windowsill — the completion card stays celebration-free
   /// (owner's UI-4 ruling).
   Future<bool> _recordDailyCompletion(String? startedDay) async {
-    final day = dailyCreditDay(
-      widget.image.id,
-      _now,
+    if (!widget.isDailyChallenge) {
+      return true;
+    }
+    // The one shared credit recipe (daily_run.dart) — the home-refresh
+    // retry runs the same function, so the two paths cannot drift.
+    return recordDailyFinish(
+      imageId: widget.image.id,
       startedDay: startedDay,
+      now: _now,
       catalog: widget.catalogs.gallery,
     );
-    if (day == null) {
-      return true;
-    }
-    const store = SharedPreferencesDailyStreakStore();
-    if ((await store.completedDays()).contains(day)) {
-      return true;
-    }
-    return store.markCompleted(day);
   }
 
   /// The category's next painting not yet completed at this grid size.
@@ -615,10 +652,10 @@ class _GameScreenState extends State<GameScreen> {
   /// story returns null and the run ends on the exit button.
   Future<PuzzleImage?> _findNextPuzzle(Set<String> completedBefore) async {
     if (widget.image.isStory) {
-      return nextSceneToRead(
-        {...completedBefore, widget.image.id},
-        widget.catalogs.story,
-      );
+      return nextSceneToRead({
+        ...completedBefore,
+        widget.image.id,
+      }, widget.catalogs.story);
     }
     const store = SharedPreferencesCompletionStore();
     final completed = <String>{};
@@ -762,7 +799,7 @@ class _GameScreenState extends State<GameScreen> {
 /// legibility matrix). Shared with palette_counter_test.
 const compactCounterWidth = 360.0;
 
-/// The placed-piece counter as the v9 `.ppill`: one small-caps line on a
+/// The placed-piece counter as the v8 `.ppill`: one small-caps line on a
 /// bordered card, the placed number speaking flame (the palette-daub
 /// counter retired with the vintage lock).
 class _PaletteCounter extends StatelessWidget {
@@ -815,8 +852,7 @@ class _PaletteCounter extends StatelessWidget {
   }
 }
 
-
-/// One cream pill holds every play tool (the genre leaders' layout,
+/// One white pill holds every play tool (the genre leaders' layout,
 /// owner's pick over buttons by the tray): piece tools left of the
 /// divider, view/menu right. It mirrors the counter's card surface.
 class _ToolsPill extends StatelessWidget {
@@ -842,7 +878,7 @@ class _ToolsPill extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 2),
-        // Same card recipe as the counter pill (v9 `.ppill`/`.tools`: the
+        // Same card recipe as the counter pill (v8 `.ppill`/`.tools`: the
         // deliberately matched pair shares the groundShadow lift).
         decoration: const BoxDecoration(
           color: StudioColors.card,
@@ -855,10 +891,7 @@ class _ToolsPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            EdgesOnlyToggle(
-              selected: edgesOnly,
-              onChanged: onEdgesOnlyChanged,
-            ),
+            EdgesOnlyToggle(selected: edgesOnly, onChanged: onEdgesOnlyChanged),
             IconButton(
               tooltip: 'Return to tray',
               visualDensity: VisualDensity.compact,

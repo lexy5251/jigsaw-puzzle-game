@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jigsaw_puzzle/daily_puzzle.dart';
+import 'package:jigsaw_puzzle/daily_run.dart';
 import 'package:jigsaw_puzzle/puzzle_catalog.dart';
 import 'package:jigsaw_puzzle/puzzle_save.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,11 +25,18 @@ void main() {
       expect(daily.id, 'alpine-lakes-panorama');
       final savedSize = puzzleSizes[easyInProgress ? 0 : 1];
       SharedPreferences.setMockInitialValues({
+        // Today's challenge run in its slot: the daily card's Continue.
+        dailyRunSaveKey: fullTraySave(
+          savedSize.pieceCount,
+          startedDay: '2027-02-21',
+          imageId: daily.id,
+          boardWidth: catalogImageWidth,
+        ).toJsonString(),
+        // A library run of the same painting: the size sheet's status row.
         puzzleSaveKey(
           imageId: daily.id,
           columns: savedSize.columns,
           rows: savedSize.rows,
-        // Begun today, so the daily card counts it as in progress.
         ): fullTraySave(
           savedSize.pieceCount,
           startedDay: '2027-02-21',

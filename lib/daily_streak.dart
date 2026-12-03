@@ -2,21 +2,45 @@
 // 1. Persists the set of day keys ("2026-11-02") on which the daily puzzle
 //    was completed — the permanent input for the streak math in
 //    daily_puzzle.dart.
-// 2. One shared_preferences entry holds the whole set as a JSON list; a
-//    few bytes per played day, so it never needs pruning.
+// 2. Also persists the challenge's never-redo state (owner ruling,
+//    2026-12-02): the paintings already won as dailies, and the day's
+//    pinned pick (kept for the credit grace window only — today and
+//    yesterday).
+// 3. One shared_preferences entry per concern holds a small JSON value; a
+//    few bytes per played day or painting, so only the picks need pruning.
 
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Reads and records which days the daily puzzle was completed on.
+import 'daily_puzzle.dart';
+
+/// Reads and records which days the daily puzzle was completed on, which
+/// paintings the challenge has already served, and the day's pinned pick.
 abstract class DailyStreakStore {
   Future<Set<String>> completedDays();
 
   /// Returns true only when storage holds the day afterwards. Marking an
   /// already-stored day is a successful no-op.
   Future<bool> markCompleted(String dayKey);
+
+  /// Paintings already won as daily challenges — the pick's never-redo
+  /// input. Order is not kept; the set only excludes.
+  Future<Set<String>> playedImageIds();
+
+  /// Returns true only when storage holds the painting afterwards.
+  /// Best-effort for callers: a lost write risks one far-future repeat,
+  /// never a broken streak.
+  Future<bool> markImagePlayed(String imageId);
+
+  /// The pinned day→painting picks. At most two entries (today and
+  /// yesterday — the credit grace window); [pinPick] prunes the rest.
+  Future<Map<String, String>> pinnedPicks();
+
+  /// Pins [imageId] as [day]'s pick and prunes every entry older than the
+  /// day before it. Returns true when the pin is stored.
+  Future<bool> pinPick(String day, String imageId);
 }
 
 /// Device-local storage. Failures are logged in debug builds and handled
@@ -25,6 +49,8 @@ class SharedPreferencesDailyStreakStore implements DailyStreakStore {
   const SharedPreferencesDailyStreakStore();
 
   static const _key = 'daily.days';
+  static const _playedKey = 'daily.playedImages';
+  static const _pickKey = 'daily.pick';
 
   @override
   Future<Set<String>> completedDays() async {
@@ -85,6 +111,113 @@ class SharedPreferencesDailyStreakStore implements DailyStreakStore {
     return false;
   }
 
+  @override
+  Future<Set<String>> playedImageIds() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return _decode(prefs.getString(_playedKey));
+    } on Object catch (error) {
+      _logFailure('read played', error);
+      return {};
+    }
+  }
+
+  // The played list skips markCompleted's cache-revert dance: a phantom
+  // cache entry only steers one pick, it can never show a streak day that
+  // was not stored. The pick map CANNOT skip it — see pinPick.
+  @override
+  Future<bool> markImagePlayed(String imageId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // Re-read first: read-modify-write of the whole list, same stale-
+      // cache concern as markCompleted.
+      await prefs.reload();
+      final played = _decode(prefs.getString(_playedKey));
+      if (played.contains(imageId)) {
+        return true;
+      }
+      played.add(imageId);
+      return await prefs.setString(_playedKey, _encode(played));
+    } on Object catch (error) {
+      _logFailure('write played', error);
+      return false;
+    }
+  }
+
+  @override
+  Future<Map<String, String>> pinnedPicks() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return _decodePicks(prefs.getString(_pickKey));
+    } on Object catch (error) {
+      _logFailure('read pick', error);
+      return {};
+    }
+  }
+
+  @override
+  Future<bool> pinPick(String day, String imageId) async {
+    SharedPreferences? prefs;
+    String? previous;
+    var wroteCache = false;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      previous = prefs.getString(_pickKey);
+      final earliestKept = previousDayKey(day);
+      final picks = {
+        for (final entry in _decodePicks(previous).entries)
+          // String compare works: day keys sort chronologically.
+          if (entry.key.compareTo(earliestKept) >= 0) entry.key: entry.value,
+        day: imageId,
+      };
+      wroteCache = true;
+      final saved = await prefs.setString(_pickKey, jsonEncode(picks));
+      if (saved) {
+        return true;
+      }
+      _logFailure('write pick', 'Storage returned false.');
+    } on Object catch (error) {
+      _logFailure('write pick', error);
+    }
+    // A failed setString still updates the in-memory cache; put the old
+    // value back, or a later "is today pinned?" probe (the Begin flow's
+    // second-chance write) would see a pin storage never kept and skip
+    // the rescue.
+    if (wroteCache) {
+      try {
+        if (previous == null) {
+          await prefs?.remove(_pickKey);
+        } else {
+          await prefs?.setString(_pickKey, previous);
+        }
+      } on Object catch (error) {
+        _logFailure('revert pick', error);
+      }
+    }
+    return false;
+  }
+
+  /// Malformed data reads as "no picks yet" instead of crashing.
+  Map<String, String> _decodePicks(String? raw) {
+    if (raw == null) {
+      return {};
+    }
+    try {
+      final data = jsonDecode(raw);
+      if (data is! Map) {
+        return {};
+      }
+      return {
+        for (final entry in data.entries)
+          if (entry.key is String && entry.value is String)
+            entry.key as String: entry.value as String,
+      };
+    } on Object {
+      return {};
+    }
+  }
+
   String _encode(Set<String> days) => jsonEncode(days.toList()..sort());
 
   /// Malformed data reads as "no days yet" instead of crashing.
@@ -110,9 +243,11 @@ class SharedPreferencesDailyStreakStore implements DailyStreakStore {
   }
 }
 
-/// Keeps days in a plain set; used by tests.
+/// Keeps everything in plain collections; used by tests.
 class InMemoryDailyStreakStore implements DailyStreakStore {
   final Set<String> _days = {};
+  final Set<String> _played = {};
+  final Map<String, String> _picks = {};
 
   @override
   Future<Set<String>> completedDays() async => Set.of(_days);
@@ -120,6 +255,27 @@ class InMemoryDailyStreakStore implements DailyStreakStore {
   @override
   Future<bool> markCompleted(String dayKey) async {
     _days.add(dayKey);
+    return true;
+  }
+
+  @override
+  Future<Set<String>> playedImageIds() async => Set.of(_played);
+
+  @override
+  Future<bool> markImagePlayed(String imageId) async {
+    _played.add(imageId);
+    return true;
+  }
+
+  @override
+  Future<Map<String, String>> pinnedPicks() async => Map.of(_picks);
+
+  @override
+  Future<bool> pinPick(String day, String imageId) async {
+    final earliestKept = previousDayKey(day);
+    _picks
+      ..removeWhere((key, _) => key.compareTo(earliestKept) < 0)
+      ..[day] = imageId;
     return true;
   }
 }

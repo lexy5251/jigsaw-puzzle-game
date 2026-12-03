@@ -379,7 +379,7 @@ class _CountChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: const BoxDecoration(
         color: StudioColors.card,
-        // The v9 chip corner — pills are reserved for the % marker.
+        // The v8 chip corner — pills are reserved for the % marker.
         borderRadius: BorderRadius.all(Radius.circular(8)),
       ),
       child: Text(

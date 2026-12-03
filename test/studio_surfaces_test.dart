@@ -138,7 +138,7 @@ void main() {
     expect(shadow.blurRadius, 0);
   });
 
-  testWidgets('RisoPageTitle: one espresso ink, misprint retired', (
+  testWidgets('RisoPageTitle: one deep ink, misprint retired', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -146,7 +146,7 @@ void main() {
     );
     final text = tester.widget<Text>(find.text('Gallery'));
     expect(text.style!.color, StudioColors.ink);
-    expect(text.style!.fontFamily, 'Rokkitt');
+    expect(text.style!.fontFamily, 'Fredoka');
     // The salmon misprint shadow retired with the vintage lock.
     expect(text.style!.shadows, isNull);
   });
@@ -179,7 +179,7 @@ void main() {
     expect(PaintedCard.softShadow.color, StudioColors.structureInk);
     expect(PaintedCard.groundShadow.color, StudioColors.structureInk);
     expect(StudioColors.cardShadow, StudioColors.structureInk);
-    // The one-ink rule itself: text and structure share the espresso.
+    // The one-ink rule itself: text and structure share the ink.
     expect(StudioColors.ink, StudioColors.structureInk);
   });
 }
