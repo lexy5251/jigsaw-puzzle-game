@@ -76,7 +76,7 @@ void main() {
 
     test('a gap points back at the open scene, not past it', () {
       // Scene 3 on record without scene 2 (a failed write mid-chain): the
-      // offer is the scene the Story page shows open — never a wrapped one.
+      // offer is the scene the Story page shows open — never a locked one.
       expect(
         nextSceneToRead(const {'scene-1', 'scene-3'}, sceneFixtures)?.id,
         'scene-2',
@@ -95,16 +95,19 @@ void main() {
     // Unlocks are positional AND the order is the narrative: anyone editing
     // the scene list must re-check this pin knowingly — inserting or
     // reordering shipped entries would re-lock scenes players already read.
-    expect([for (final scene in storyPuzzleCatalog) scene.id], [
-      'story-mapmakers-shop',
-      'story-first-cut',
-      'story-learning-the-world',
-      'story-pictures-join-in',
-      'story-swooping-saw',
-      'story-cardboard-boom',
-      'story-boxes-on-every-shelf',
-      'story-your-table-today',
-    ]);
+    expect(
+      [for (final scene in storyPuzzleCatalog) scene.id],
+      [
+        'story-mapmakers-shop',
+        'story-first-cut',
+        'story-learning-the-world',
+        'story-pictures-join-in',
+        'story-swooping-saw',
+        'story-cardboard-boom',
+        'story-boxes-on-every-shelf',
+        'story-your-table-today',
+      ],
+    );
   });
 
   test('every catalog scene has its story stop, in order, with text', () {

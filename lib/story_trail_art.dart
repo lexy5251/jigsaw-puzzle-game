@@ -2,8 +2,7 @@
 // 1. The painted vocabulary of the Story trail (owner-picked mock,
 //    2026-11-22/23; FillGood dress per fillgood-skin-all-pages-v8.html):
 //    hand-bent dotted path segments, dashed missing-piece slots for scenes
-//    not yet found, the dot-grid gift the next scene arrives in, and the
-//    faint era doodads beside the path.
+//    not yet found, and the faint era doodads beside the path.
 // 2. Everything here is plain CustomPainters over pure geometry — no
 //    widgets, no state — so the trail's looks are testable and the screen
 //    file stays about behavior.
@@ -14,11 +13,6 @@
 import 'package:flutter/rendering.dart';
 
 import 'studio_theme.dart';
-
-/// The gift's wrapping-paper dots (v8 `.gift` radial-gradient grid) — pale
-/// lavender-grey on white; file-local like the completion scrim hexes —
-/// nothing else in the app wraps anything.
-const _giftWrapDot = Color(0xFFE3E0EE);
 
 /// The locked slot's paper fill — a breath off the white card, so the
 /// dashed piece reads as paper waiting, not a finished card.
@@ -166,119 +160,6 @@ Path pieceSlotPath(Size size) {
     ..lineTo(p(108, 124).dx, p(108, 124).dy)
     ..lineTo(24 * s, 124 * s)
     ..close();
-}
-
-/// The next scene's delivery, FillGood-native (v8 `.gift`): white dot-grid
-/// wrapping paper, a flame plus-cross ribbon, and an ink-outlined bow
-/// perched over the top edge (replaces the kraft X-parcel — the owner read
-/// the corner-to-corner cross as crossed-out).
-class TiedParcelPainter extends CustomPainter {
-  const TiedParcelPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 132;
-    final rect = Rect.fromLTWH(10 * s, 10 * s, 104 * s, 104 * s);
-    final radius = Radius.circular(11 * s);
-    final ink = Paint()..color = StudioColors.structureInk;
-    final border = Paint()
-      ..color = StudioColors.structureInk
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeJoin = StrokeJoin.round;
-    // Hard sticker shadow for the paper only — the bow rides shadow-free.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.shift(Offset(2.8 * s, 3.5 * s)), radius),
-      ink,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, radius),
-      Paint()..color = StudioColors.card,
-    );
-    // Wrapping paper: the lavender-grey dot grid and the flame plus-cross,
-    // both clipped to the paper so nothing pokes past the rounded corners.
-    canvas
-      ..save()
-      ..clipRRect(RRect.fromRectAndRadius(rect, radius));
-    final dot = Paint()..color = _giftWrapDot;
-    const grid = 104 / 12.5;
-    for (var i = 0; i < 13; i++) {
-      for (var j = 0; j < 13; j++) {
-        canvas.drawCircle(
-          Offset(
-            rect.left + (i + 0.5) * grid * s,
-            rect.top + (j + 0.5) * grid * s,
-          ),
-          1.0 * s,
-          dot,
-        );
-      }
-    }
-    final ribbon = Paint()..color = StudioColors.tomato;
-    const ribbonHalf = 13.3 / 2;
-    canvas
-      ..drawRect(
-        Rect.fromLTRB(
-          (62 - ribbonHalf) * s,
-          rect.top,
-          (62 + ribbonHalf) * s,
-          rect.bottom,
-        ),
-        ribbon,
-      )
-      ..drawRect(
-        Rect.fromLTRB(
-          rect.left,
-          (62 - ribbonHalf) * s,
-          rect.right,
-          (62 + ribbonHalf) * s,
-        ),
-        ribbon,
-      )
-      ..restore();
-    canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), border);
-    // The bow over the top edge: tails first, then loops, then the knot —
-    // every part flame-filled with its own ink outline (the mock's SVG,
-    // 76x40 viewBox mapped into this painter's units).
-    final bowFill = Paint()..color = StudioColors.tomato;
-    final tails = Path()
-      ..moveTo(57.6 * s, 14.4 * s)
-      ..lineTo(52.1 * s, 20.5 * s)
-      ..lineTo(58.1 * s, 18.8 * s)
-      ..close()
-      ..moveTo(66.4 * s, 14.4 * s)
-      ..lineTo(72.0 * s, 20.5 * s)
-      ..lineTo(65.9 * s, 18.8 * s)
-      ..close();
-    canvas
-      ..drawPath(tails, bowFill)
-      ..drawPath(tails, border);
-    final leftLoop = Rect.fromCenter(
-      center: Offset(53.2 * s, 10.5 * s),
-      width: 17.6 * s,
-      height: 12.2 * s,
-    );
-    final rightLoop = Rect.fromCenter(
-      center: Offset(70.8 * s, 10.5 * s),
-      width: 17.6 * s,
-      height: 12.2 * s,
-    );
-    canvas
-      ..drawOval(leftLoop, bowFill)
-      ..drawOval(leftLoop, border)
-      ..drawOval(rightLoop, bowFill)
-      ..drawOval(rightLoop, border);
-    final knot = RRect.fromRectAndRadius(
-      Rect.fromLTWH(58.1 * s, 6.6 * s, 7.7 * s, 7.7 * s),
-      Radius.circular(2.8 * s),
-    );
-    canvas
-      ..drawRRect(knot, bowFill)
-      ..drawRRect(knot, border);
-  }
-
-  @override
-  bool shouldRepaint(TiedParcelPainter old) => false;
 }
 
 /// The faint trail-side scenery, one per stretch of history.

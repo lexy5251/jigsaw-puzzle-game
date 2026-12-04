@@ -8,14 +8,6 @@ import 'package:jigsaw_puzzle/puzzle_save.dart';
 
 import 'test_helpers.dart';
 
-/// Counts drop cues: the bulk sweep must play one for the whole batch.
-class _CountingSounds extends SilentGameSounds {
-  int drops = 0;
-
-  @override
-  void playDrop() => drops++;
-}
-
 /// Returning pieces to the tray (2026-11-05 phone request): a lone loose
 /// piece dropped over the tray leaves the board and rejoins the strip,
 /// while chunks and locked pieces stay on the board.
@@ -194,7 +186,7 @@ void main() {
     tester,
   ) async {
     final store = InMemorySaveStore();
-    final sounds = _CountingSounds();
+    final sounds = RecordingGameSounds();
     // 8 and 14 are lone (different offsets, so the neighbors restore
     // unjoined); 0+1 share an offset and restore as one chunk; 5 is locked.
     final game = await boot(
@@ -250,7 +242,7 @@ void main() {
 
   testWidgets('a sweep with nothing loose is a silent no-op', (tester) async {
     final store = InMemorySaveStore();
-    final sounds = _CountingSounds();
+    final sounds = RecordingGameSounds();
     final game = await boot(tester, store, loose: {}, sounds: sounds);
 
     game.returnLoosePiecesToTray();

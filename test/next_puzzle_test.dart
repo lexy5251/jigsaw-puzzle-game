@@ -103,9 +103,8 @@ void main() {
       );
 
       // Pop with a painting, exactly as the completion card's button does.
-      Navigator.of(
-        tester.element(find.byType(GameScreen)),
-      ).pop(secondTestImage);
+      Navigator.of(tester.element(find.byType(GameScreen)))
+          .pop(secondTestImage);
       // The chained game starts loading immediately — same settle dance.
       await tester.runAsync(() => settleLaunchedGame(tester));
       final chained = tester.widget<GameScreen>(find.byType(GameScreen));
@@ -146,8 +145,12 @@ void main() {
     testWidgets('a completion at another size does not hide the offer', (
       tester,
     ) async {
-      prefs.storage[completionKeyFor(secondTestImage, columns: 2, rows: 2)] =
-          completionOn(DateTime.utc(2026)).toJsonString();
+      prefs.storage[completionKeyFor(
+        secondTestImage,
+        columns: 2,
+        rows: 2,
+      )] = completionOn(DateTime.utc(2026))
+          .toJsonString();
       final game = await bootGameScreen(
         tester,
         image: singlePieceImage,
@@ -220,10 +223,18 @@ void main() {
       // Scenes unlock by ANY-size finishes: scenes 1 and 2 were read at
       // 5x5, so re-reading scene 1 at 1x1 must point at open scene 3 —
       // not re-offer scene 2 just because 1x1 never finished it.
-      prefs.storage[completionKeyFor(sceneImageOne, columns: 5, rows: 5)] =
-          completionOn(DateTime.utc(2026)).toJsonString();
-      prefs.storage[completionKeyFor(sceneImageTwo, columns: 5, rows: 5)] =
-          completionOn(DateTime.utc(2026)).toJsonString();
+      prefs.storage[completionKeyFor(
+        sceneImageOne,
+        columns: 5,
+        rows: 5,
+      )] = completionOn(DateTime.utc(2026))
+          .toJsonString();
+      prefs.storage[completionKeyFor(
+        sceneImageTwo,
+        columns: 5,
+        rows: 5,
+      )] = completionOn(DateTime.utc(2026))
+          .toJsonString();
       final route = await pushGameScreen(
         tester,
         image: sceneImageOne,
@@ -243,7 +254,7 @@ void main() {
     ) async {
       // Scene 1 and scene 3 are on record but scene 2 is not — impossible
       // through the app, conceivable in storage (a failed write mid-chain).
-      // A skip-completed walk from scene 3 would offer still-wrapped scene
+      // A skip-completed walk from scene 3 would offer still-locked scene
       // 4; the shared prefix gate must point back at open scene 2 instead.
       const sceneImageFour = PuzzleImage(
         id: 'scene-4',
@@ -263,7 +274,9 @@ void main() {
         tester,
         image: sceneImageThree,
         size: singlePieceSize,
-        catalogs: const PuzzleCatalogs(story: [...sceneFixtures, sceneImageFour]),
+        catalogs: const PuzzleCatalogs(
+          story: [...sceneFixtures, sceneImageFour],
+        ),
       );
       await completePuzzle(tester, currentGame(tester));
 
@@ -277,8 +290,12 @@ void main() {
       // Every scene read (at any size): a replay must not circle back to
       // scene 1 — the exit is the hero button again.
       for (final scene in sceneFixtures) {
-        prefs.storage[completionKeyFor(scene, columns: 5, rows: 5)] =
-            completionOn(DateTime.utc(2026)).toJsonString();
+        prefs.storage[completionKeyFor(
+          scene,
+          columns: 5,
+          rows: 5,
+        )] = completionOn(DateTime.utc(2026))
+            .toJsonString();
       }
       final game = await bootGameScreen(
         tester,

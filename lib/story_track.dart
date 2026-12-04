@@ -134,7 +134,7 @@ StoryState storyStateFor(Set<String> completedIds, {Story? story}) {
 /// The one scene of [scenes] (in reading order) open to play now, or null
 /// when every scene is read. This is the same prefix gate [storyStateFor]
 /// renders — the completion chain derives its "Next puzzle" offer from it,
-/// so the chain can never offer a scene the Story page still shows wrapped.
+/// so the chain and the Story page can never disagree on the open scene.
 PuzzleImage? nextSceneToRead(
   Set<String> completedIds,
   List<PuzzleImage> scenes,

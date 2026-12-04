@@ -10,25 +10,6 @@ import 'package:jigsaw_puzzle/puzzle_save.dart';
 
 import 'test_helpers.dart';
 
-class _Sounds implements GameSounds {
-  int snaps = 0;
-  int drops = 0;
-  int completes = 0;
-  @override
-  Future<void> preload() async {}
-  @override
-  Future<void> dispose() async {}
-  @override
-  void playSnap() => snaps++;
-  @override
-  void playDrop() => drops++;
-  @override
-  void playComplete() => completes++;
-
-  @override
-  void playRip() {}
-}
-
 void main() {
   const key = 'neighbor-tests';
   const height = grid6x4PieceHeight;
@@ -118,7 +99,7 @@ void main() {
     'board drop joins exactly, clicks once, and saves the old schema',
     (tester) async {
       final store = InMemorySaveStore();
-      final sounds = _Sounds();
+      final sounds = RecordingGameSounds();
       final game = await boot(
         tester,
         store,
@@ -247,7 +228,7 @@ void main() {
     'one member reaching home locks and saves the whole chunk atomically',
     (tester) async {
       final store = InMemorySaveStore();
-      final sounds = _Sounds();
+      final sounds = RecordingGameSounds();
       final game = await boot(
         tester,
         store,
@@ -284,7 +265,7 @@ void main() {
     tester,
   ) async {
     final store = InMemorySaveStore();
-    final sounds = _Sounds();
+    final sounds = RecordingGameSounds();
     var completions = 0;
     final game = await boot(
       tester,

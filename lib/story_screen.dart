@@ -2,12 +2,13 @@
 // 1. One story told through puzzles: eight scenes, read strictly in order,
 //    laid out as a winding dotted trail (owner's pick, 2026-11-22). Read
 //    scenes sit on the trail as small framed stops wearing era tags; the
-//    next scene arrives as a bow-tied parcel on a dashed missing-piece
-//    slot; scenes further ahead are empty slots — nothing is spoiled.
+//    next scene waits as a mystery card (the painting stays unseen until
+//    the size sheet); scenes further ahead are empty dashed slots —
+//    nothing is spoiled.
 // 2. Celebrations play ONCE each (story_celebration.dart): a new unlock
-//    snaps the read scene in and pops the fresh path dots; the player
-//    tears the parcel open themselves; reading all eight lights the whole
-//    trail and blooms THE END plaque.
+//    snaps the read scene in, pops the fresh path dots, then pops the next
+//    mystery card onto the trail; reading all eight lights the whole trail
+//    and blooms THE END plaque.
 // 3. Tapping the open scene's card runs the normal size-sheet flow;
 //    tapping a read stop opens its story lines for rereading. Progress is
 //    derived in story_track.dart; this screen renders and celebrates it.
@@ -43,9 +44,6 @@ const storyNextHintText = 'Tap to piece this scene together.';
 /// The closing line on THE END plaque once every scene is read; shared
 /// with tests.
 const storyEndText = 'The whole story is yours — it stays right here.';
-
-/// The pill over the waiting parcel; shared with tests.
-const storyTapToOpenText = 'Tap to open';
 
 /// Caption under the first not-yet-reachable slot; shared with tests.
 const storyNotFoundYetText = 'Not found yet';
@@ -109,19 +107,6 @@ class _StoryScreenState extends State<StoryScreen>
     duration: const Duration(milliseconds: 2300),
   );
 
-  /// The tap-driven open: parcel shakes and tears, the card springs out.
-  late final AnimationController _tear = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
-
-  /// A short "I'm waiting" wobble on the parcel. Finite on purpose: a
-  /// repeating ticker would hang every pumpAndSettle in the suite.
-  late final AnimationController _wiggle = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2600),
-  );
-
   /// The one-time all-read finale: trail lights top to bottom, the plaque
   /// blooms, specks pop.
   late final AnimationController _finale = AnimationController(
@@ -133,15 +118,14 @@ class _StoryScreenState extends State<StoryScreen>
   int? _openBubble;
 
   /// A reveal is queued or running; _load must not queue another and the
-  /// parcel must not be torn over it.
+  /// current stop must not open the size sheet over it.
   bool _celebrating = false;
 
-  /// A tear is in flight — from the tap until the opened state is both
-  /// shown and persisted. Closes the re-tap window after the animation
-  /// ends but before the write lands.
-  bool _tearing = false;
-
   bool _finaleCuePlayed = false;
+
+  /// A reveal is pending but a covering route (or a hidden tab) held it
+  /// back; it replays the moment the route uncovers this screen.
+  bool _revealBlocked = false;
 
   final _currentStopKey = GlobalKey();
   final _trailEndKey = GlobalKey();
@@ -156,8 +140,6 @@ class _StoryScreenState extends State<StoryScreen>
   @override
   void dispose() {
     _arrival.dispose();
-    _tear.dispose();
-    _wiggle.dispose();
     _finale.dispose();
     _ownedSounds?.dispose();
     super.dispose();
@@ -165,6 +147,16 @@ class _StoryScreenState extends State<StoryScreen>
 
   @override
   bool isActiveOf(StoryScreen widget) => widget.isActive;
+
+  // _canCelebrate reads ModalRoute.isCurrentOf, which subscribes this
+  // State: closing a covering sheet lands here, and the held reveal plays.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_revealBlocked) {
+      _maybeCelebrate();
+    }
+  }
 
   // A scene may have been finished from another tab's flows.
   @override
@@ -181,18 +173,28 @@ class _StoryScreenState extends State<StoryScreen>
 
   /// Leaving the tab mid-celebration must not burn the one-time moment:
   /// stop the reveal UNPERSISTED so the next visit replays it from the
-  /// top (the IndexedStack would otherwise let it finish unseen).
+  /// top (the IndexedStack would otherwise let it finish unseen). The
+  /// rewind to 0 matters too: the kept-alive tab would otherwise show a
+  /// half-faded card on return, until _load's replay rewinds it.
   void _abortCelebration() {
     if (_arrival.isAnimating) {
-      _arrival.stop(canceled: true);
+      _arrival
+        ..stop(canceled: true)
+        ..value = 0;
     }
     if (_finale.isAnimating) {
-      _finale.stop(canceled: true);
-    }
-    if (_wiggle.isAnimating) {
-      _wiggle.stop();
+      _finale
+        ..stop(canceled: true)
+        ..value = 0;
     }
   }
+
+  /// A one-time reveal may only play where the player can see it: this
+  /// tab showing, and no route (the size sheet, a game) on top of it.
+  /// When blocked, nothing is persisted — the _load after the covering
+  /// route closes queues the reveal again.
+  bool get _canCelebrate =>
+      mounted && widget.isActive && (ModalRoute.isCurrentOf(context) ?? true);
 
   Future<void> _load() async {
     final completed = await completedImageIds(
@@ -210,20 +212,12 @@ class _StoryScreenState extends State<StoryScreen>
       _settings = settings;
     });
     _refreshOwnedSounds(settings);
-    // A fresh current stop must not inherit the previous tear's finished
-    // controller — scenes 2+ would render pre-torn for the whole session.
-    if (!_tearing &&
-        !_tear.isAnimating &&
-        !story.complete &&
-        currentStopWrapped(seen, finished: story.finishedStops)) {
-      _tear.value = 0;
-    }
     _maybeCelebrate();
   }
 
   /// (Re)builds the owned cues at the player's current effects volume and
-  /// warms them, so the first rip lands WITH the tear instead of after an
-  /// asset load. Injected test cues are left alone.
+  /// warms them, so the first cue lands WITH its moment instead of after
+  /// an asset load. Injected test cues are left alone.
   void _refreshOwnedSounds(AppSettings settings) {
     if (widget.sounds != null || _ownedVolume == settings.effectsVolume) {
       return;
@@ -247,7 +241,7 @@ class _StoryScreenState extends State<StoryScreen>
   /// new state is on screen.
   void _maybeCelebrate() {
     final story = _story;
-    if (story == null || _celebrating || !widget.isActive) {
+    if (story == null || _celebrating) {
       return;
     }
     final reveal = revealToPlay(
@@ -256,12 +250,7 @@ class _StoryScreenState extends State<StoryScreen>
       total: story.totalStops,
     );
     if (reveal == StoryReveal.none) {
-      // Nothing new to celebrate — but a waiting parcel still gives one
-      // finite "I'm here" wobble per visit.
-      if (!story.complete &&
-          currentStopWrapped(_seen, finished: story.finishedStops)) {
-        _startWiggle();
-      }
+      _revealBlocked = false;
       return;
     }
     // Rewind BEFORE the first frame of the new state renders: a controller
@@ -274,6 +263,12 @@ class _StoryScreenState extends State<StoryScreen>
         _finale.value = 0;
       case StoryReveal.none:
         break;
+    }
+    // Blocked AFTER the rewind: behind a sheet the new stop must already
+    // sit in its pre-reveal state, not landed-then-blanked on replay.
+    _revealBlocked = !_canCelebrate;
+    if (_revealBlocked) {
+      return;
     }
     _celebrating = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -294,8 +289,10 @@ class _StoryScreenState extends State<StoryScreen>
 
   Future<void> _playUnlock(int finished) async {
     await _scrollTo(_currentStopKey);
-    if (!mounted || !widget.isActive) {
+    if (!_canCelebrate) {
+      // Covered during the scroll: hold the reveal until uncovered.
       _celebrating = false;
+      _revealBlocked = true;
       return;
     }
     _sounds.playSnap();
@@ -311,14 +308,15 @@ class _StoryScreenState extends State<StoryScreen>
     }
     final seen = _seen.copyWith(arrivals: finished + 1);
     setState(() => _seen = seen);
-    _startWiggle();
     await widget.celebrationStore.write(seen);
   }
 
   Future<void> _playFinale() async {
     await _scrollTo(_trailEndKey);
-    if (!mounted || !widget.isActive) {
+    if (!_canCelebrate) {
+      // Covered during the scroll: hold the reveal until uncovered.
       _celebrating = false;
+      _revealBlocked = true;
       return;
     }
     _finaleCuePlayed = false;
@@ -355,9 +353,6 @@ class _StoryScreenState extends State<StoryScreen>
     }
   }
 
-  // A plain forward() TickerFuture never throws — only .orCancel opts in.
-  void _startWiggle() => _wiggle.forward(from: 0);
-
   Future<void> _scrollTo(GlobalKey key) async {
     final context = key.currentContext;
     if (context == null) {
@@ -371,44 +366,13 @@ class _StoryScreenState extends State<StoryScreen>
     );
   }
 
-  void _tearParcel() {
-    final story = _story;
-    // No tearing over a running celebration (the reveals play separately,
-    // and concurrent _seen writers would clobber each other), and none
-    // once a tear is already in flight — including the post-animation
-    // frames before the opened state lands.
-    if (story == null ||
-        _tearing ||
-        _celebrating ||
-        _arrival.isAnimating ||
-        !currentStopWrapped(_seen, finished: story.finishedStops)) {
-      return;
-    }
-    _tearing = true;
-    _sounds.playRip();
-    _haptics?.snap();
-    unawaited(_finishTear(story.finishedStops));
-  }
-
-  Future<void> _finishTear(int finished) async {
-    final played = await _playThrough(_tear);
-    if (!mounted) {
-      return;
-    }
-    if (!played) {
-      _tearing = false;
-      return;
-    }
-    Analytics.instance.storySceneUnlocked(scene: finished + 1);
-    // Show first, persist after: the in-memory state flips before the
-    // guard reopens, so no tap can slip in and replay the tear.
-    final seen = _seen.copyWith(opened: finished + 1);
-    setState(() => _seen = seen);
-    _tearing = false;
-    await widget.celebrationStore.write(seen);
-  }
-
   Future<void> _openScene(PuzzleImage image) async {
+    // The one choke point for every sheet-opening path (the scene card and
+    // the reread bubbles' Play again): nothing may cover a running one-time
+    // celebration — the sheet would hide it while it plays and persists.
+    if (_celebrating) {
+      return;
+    }
     final request = await startPuzzleFlow(
       context,
       image,
@@ -492,7 +456,7 @@ class _StoryScreenState extends State<StoryScreen>
         : index >= finished
         ? 90.0
         : 64.0;
-    final arrivalsSeen = finished == 0 || _seen.arrivals >= finished + 1;
+    final arrivalsSeen = arrivalSeen(_seen, finished: finished);
     final doodad = toEnd ? null : _doodads[index];
     return SizedBox(
       height: height,
@@ -561,8 +525,7 @@ class _StoryScreenState extends State<StoryScreen>
   Widget _readStop(int index, StoryState story) {
     final stop = story.story.stops[index];
     final isNewest = index == story.finishedStops - 1;
-    final arrivalsSeen =
-        story.finishedStops == 0 || _seen.arrivals >= story.finishedStops + 1;
+    final arrivalsSeen = arrivalSeen(_seen, finished: story.finishedStops);
     final open = _openBubble == index;
     void toggleLines() => setState(() => _openBubble = open ? null : index);
     final thumb = AnimatedBuilder(
@@ -638,133 +601,62 @@ class _StoryScreenState extends State<StoryScreen>
   }
 
   Widget _currentStop(int index, StoryState story) {
-    final wrapped = currentStopWrapped(_seen, finished: story.finishedStops);
-    final arrivalsSeen =
-        story.finishedStops == 0 || _seen.arrivals >= story.finishedStops + 1;
-    void activate() {
-      if (wrapped) {
-        _tearParcel();
-      } else {
-        _openScene(story.story.stops[index].image);
-      }
-    }
-
+    final arrivalsSeen = arrivalSeen(_seen, finished: story.finishedStops);
+    void activate() => _openScene(story.story.stops[index].image);
     return KeyedSubtree(
       key: _currentStopKey,
-      child: Semantics(
-        identifier: 'story-stop-${index + 1}',
-        button: true,
-        label: wrapped
-            ? 'Scene ${index + 1}, a wrapped parcel. Tap to open.'
-            : 'Scene ${index + 1}. $storyNextHintText',
-        container: true,
-        // The label carries the whole state; the tag, hint and card text
-        // would otherwise merge in as noise. Excluding descendants also
-        // drops the GestureDetector's tap ACTION, so the Semantics must
-        // carry its own onTap for screen readers.
-        excludeSemantics: true,
-        onTap: activate,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: activate,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_arrival, _tear, _wiggle]),
-            builder: (context, _) {
-              final tearT = wrapped ? _tear.value : 1.0;
-              final shake = const Interval(0, 0.18).transform(tearT);
-              final gone = const Interval(0.18, 0.45).transform(tearT);
-              final cardT = const Interval(
-                0.5,
-                0.85,
-                curve: Curves.easeOutBack,
-              ).transform(tearT);
-              final playT = const Interval(0.85, 1).transform(tearT);
-              // The waiting wobble plus the pre-tear shake, both as plain
-              // rotations so they compose.
-              final wobble =
-                  math.sin(_wiggle.value * math.pi * 6) *
-                  (1 - _wiggle.value) *
-                  2.5;
-              final shakeAngle = tearT == 0
-                  ? wobble
-                  : math.sin(shake * math.pi * 4) * 6 * (1 - gone);
-              final hintT = !wrapped || tearT > 0
-                  ? 0.0
-                  : arrivalsSeen
-                  ? 1.0
-                  : const Interval(0.88, 1).transform(_arrival.value);
-              // Natural sizing throughout: the stack takes the largest
-              // child's own height (parcel at rest, the card once it
-              // springs), so scaled text can never overflow a tuned
-              // reserve; AnimatedSize glides between the two.
-              return AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOut,
-                alignment: Alignment.topCenter,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        clipBehavior: Clip.none,
-                        children: [
-                          // The empty slot the story delivers its piece onto,
-                          // peeking out under the tilted parcel.
-                          Transform.translate(
-                            offset: const Offset(5, 9),
-                            child: Transform.rotate(
-                              angle: 4 * math.pi / 180,
-                              child: Opacity(
-                                opacity: 0.9,
-                                child: SizedBox.square(
-                                  dimension: 112,
-                                  child: const CustomPaint(
-                                    painter: MissingPieceSlotPainter(),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (gone < 1)
-                            Opacity(
-                              opacity: 1 - gone,
-                              child: Transform.rotate(
-                                angle: (shakeAngle - 2) * math.pi / 180,
-                                child: Transform.scale(
-                                  scale: 1 - 0.75 * gone,
-                                  child: _ParcelFace(number: index + 1),
-                                ),
-                              ),
-                            ),
-                          if (cardT > 0)
-                            Transform.scale(
-                              scale: 0.6 + 0.4 * cardT,
-                              child: Opacity(
-                                opacity: cardT.clamp(0, 1),
-                                child: _MysteryCard(
-                                  number: index + 1,
-                                  era: story.story.stops[index].era,
-                                  playPop: playT,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (hintT > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Opacity(
-                          opacity: hintT,
-                          child: const _HintPill(text: storyTapToOpenText),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
+      child: AnimatedBuilder(
+        animation: _arrival,
+        builder: (context, child) {
+          // An unseen arrival ends by popping the card onto the trail,
+          // right after the fresh dots land; on later visits it simply
+          // sits there. Opacity keeps the card laid out either way, so
+          // the trail never jumps mid-reveal.
+          final cardT = arrivalsSeen
+              ? 1.0
+              : const Interval(
+                  0.8,
+                  1,
+                  curve: Curves.easeOutBack,
+                ).transform(_arrival.value);
+          // While the card is invisible (mid-reveal) the stop must not read
+          // as a button: no label, no action — screen readers meet it the
+          // moment sighted players see it. The identifier stays constant so
+          // tests can always find the stop.
+          final revealed = cardT > 0;
+          return Semantics(
+            identifier: 'story-stop-${index + 1}',
+            button: revealed,
+            label: revealed ? 'Scene ${index + 1}. $storyNextHintText' : null,
+            container: true,
+            // The label carries the whole state; the tag and card text would
+            // otherwise merge in as noise. Excluding descendants also drops
+            // the GestureDetector's tap ACTION, so the Semantics must carry
+            // its own onTap for screen readers.
+            excludeSemantics: true,
+            onTap: revealed ? activate : null,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // Same rule as the semantics: an invisible card is no button.
+              onTap: revealed ? activate : null,
+              child: Opacity(
+                opacity: cardT.clamp(0.0, 1.0),
+                child: Transform.scale(scale: 0.8 + 0.2 * cardT, child: child),
+              ),
+            ),
+          );
+        },
+        // The boundary caches the card as one layer the pop's transform
+        // merely re-composites — its dashed frame is an expensive paint to
+        // re-record every animation frame (the retired parcel carried the
+        // same shield for the same reason).
+        child: RepaintBoundary(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: _MysteryCard(
+              number: index + 1,
+              era: story.story.stops[index].era,
+            ),
           ),
         ),
       ),
@@ -1056,47 +948,13 @@ class _RereadBubble extends StatelessWidget {
   }
 }
 
-/// The parcel body with its number tag; transforms live in the screen.
-class _ParcelFace extends StatelessWidget {
-  const _ParcelFace({required this.number});
-
-  final int number;
-
-  @override
-  Widget build(BuildContext context) {
-    // RepaintBoundary, not just shouldRepaint=false: the wobble/tear
-    // Transforms above repaint their whole subtree every animation frame,
-    // and the gift's dot grid is the most expensive paint on this screen.
-    // The boundary caches it as a layer the transforms merely re-composite.
-    return RepaintBoundary(
-      child: SizedBox.square(
-        dimension: 114,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            const Positioned.fill(
-              child: CustomPaint(painter: TiedParcelPainter()),
-            ),
-            Positioned(left: 1, top: 1, child: _NumberTag(number: number)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The torn-open reveal: a mystery frame (the painting stays unseen until
-/// the size sheet), the scene number, the invitation, and PLAY.
+/// The open scene's invitation: a mystery frame (the painting stays unseen
+/// until the size sheet), the scene number, the invitation, and PLAY.
 class _MysteryCard extends StatelessWidget {
-  const _MysteryCard({
-    required this.number,
-    required this.era,
-    required this.playPop,
-  });
+  const _MysteryCard({required this.number, required this.era});
 
   final int number;
   final String era;
-  final double playPop;
 
   @override
   Widget build(BuildContext context) {
@@ -1134,26 +992,23 @@ class _MysteryCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(storyNextHintText, style: theme.textTheme.bodySmall),
                 const SizedBox(height: 10),
-                Transform.scale(
-                  scale: playPop,
-                  child: Transform.rotate(
-                    angle: -1 * math.pi / 180,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: StudioColors.tomato,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'PLAY',
-                        style: TextStyle(
-                          fontFamily: displayFontFamily,
-                          fontWeight: displayFontWeight,
-                          fontSize: 14,
-                          letterSpacing: 1.5,
-                          color: StudioColors.onTomato,
-                        ),
+                Transform.rotate(
+                  angle: -1 * math.pi / 180,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: StudioColors.tomato,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      'PLAY',
+                      style: TextStyle(
+                        fontFamily: displayFontFamily,
+                        fontWeight: displayFontWeight,
+                        fontSize: 14,
+                        letterSpacing: 1.5,
+                        color: StudioColors.onTomato,
                       ),
                     ),
                   ),
@@ -1189,41 +1044,6 @@ class _MysteryFramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MysteryFramePainter oldDelegate) => false;
-}
-
-class _HintPill extends StatelessWidget {
-  const _HintPill({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    // The v8 `.tapopen` pill: a flame pill wearing the compact button's
-    // straight press shadow (ButtonShadow, same as the hero cards), white
-    // display word.
-    return ButtonShadow(
-      offset: const Offset(0, 3),
-      radius: const Radius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-        decoration: const BoxDecoration(
-          color: StudioColors.tomato,
-          borderRadius: BorderRadius.all(Radius.circular(999)),
-          border: Border.fromBorderSide(
-            BorderSide(color: StudioColors.structureInk, width: 2.5),
-          ),
-        ),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            fontFamily: displayFontFamily,
-            color: StudioColors.onTomato,
-            fontWeight: displayFontWeight,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _NumberTag extends StatelessWidget {

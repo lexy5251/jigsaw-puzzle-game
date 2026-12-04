@@ -65,8 +65,4 @@ class FirebaseGameAnalytics implements Analytics {
   @override
   void boardColorChanged({required String colorId}) =>
       _log('board_color_changed', {'color_id': colorId});
-
-  @override
-  void storySceneUnlocked({required int scene}) =>
-      _log('story_scene_unlocked', {'scene': scene});
 }

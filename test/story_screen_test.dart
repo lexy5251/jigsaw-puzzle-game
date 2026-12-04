@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // The Story trail's stop states, the one-time celebrations, and the reload
 // triggers. Scene titles and art must stay hidden until a scene is read —
 // locked slots carry a number and an era tag, nothing else.
@@ -5,8 +7,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jigsaw_puzzle/game_haptics.dart';
-import 'package:jigsaw_puzzle/game_sounds.dart';
 import 'package:jigsaw_puzzle/puzzle_completion.dart';
 import 'package:jigsaw_puzzle/story_celebration.dart';
 import 'package:jigsaw_puzzle/story_screen.dart';
@@ -16,48 +16,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
 
-class _RecordingSounds implements GameSounds {
-  int snaps = 0;
-  int rips = 0;
-  int completes = 0;
-
-  @override
-  Future<void> preload() async {}
-
-  @override
-  void playDrop() {}
-
-  @override
-  void playSnap() => snaps++;
-
-  @override
-  void playRip() => rips++;
-
-  @override
-  void playComplete() => completes++;
-
-  @override
-  Future<void> dispose() async {}
-}
-
-class _RecordingHaptics implements GameHaptics {
-  int snaps = 0;
-  int completes = 0;
-
-  @override
-  void snap() => snaps++;
-
-  @override
-  void complete() => completes++;
-}
-
 void main() {
-  Future<(_RecordingSounds, _RecordingHaptics)> pumpStory(
+  Future<(RecordingGameSounds, RecordingGameHaptics)> pumpStory(
     WidgetTester tester, {
     bool isActive = true,
   }) async {
-    final sounds = _RecordingSounds();
-    final haptics = _RecordingHaptics();
+    final sounds = RecordingGameSounds();
+    final haptics = RecordingGameHaptics();
     await tester.pumpWidget(
       MaterialApp(
         theme: studioTheme(),
@@ -75,11 +40,11 @@ void main() {
 
   /// [pumpStory] without settling: pumps frames only until the unlock's
   /// snap cue confirms the reveal is mid-flight.
-  Future<(_RecordingSounds, _RecordingHaptics)> pumpStoryFrames(
+  Future<(RecordingGameSounds, RecordingGameHaptics)> pumpStoryFrames(
     WidgetTester tester,
   ) async {
-    final sounds = _RecordingSounds();
-    final haptics = _RecordingHaptics();
+    final sounds = RecordingGameSounds();
+    final haptics = RecordingGameHaptics();
     await tester.pumpWidget(
       MaterialApp(
         theme: studioTheme(),
@@ -97,7 +62,7 @@ void main() {
     return StoryCelebrations.fromJson(prefs.getString('story.celebrations'));
   }
 
-  testWidgets('a fresh reader sees the parcel waiting and the rest locked', (
+  testWidgets('a fresh reader sees the mystery card and the rest locked', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -107,14 +72,15 @@ void main() {
     expect(find.text('How the Jigsaw Was Born'), findsOneWidget);
     expect(find.text(storyProgressText(0, 8)), findsOneWidget);
 
-    // Scene 1 waits as a parcel: the mystery card (and every painting
-    // title) stays unseen until the player tears it open.
+    // Scene 1 waits as its mystery card: the invitation and PLAY show,
+    // but every painting title stays unseen until the size sheet.
     expect(
-      find.bySemanticsLabel('Scene 1, a wrapped parcel. Tap to open.'),
+      find.bySemanticsLabel('Scene 1. $storyNextHintText'),
       findsOneWidget,
     );
-    expect(find.text(storyTapToOpenText), findsOneWidget);
-    expect(find.text(storyNextHintText), findsNothing);
+    expect(find.text('Scene 1'), findsOneWidget);
+    expect(find.text(storyNextHintText), findsOneWidget);
+    expect(find.text('PLAY'), findsOneWidget);
     for (final stop in jigsawStory.stops) {
       expect(find.textContaining(stop.image.title), findsNothing);
     }
@@ -138,62 +104,33 @@ void main() {
     );
   });
 
-  testWidgets('screen readers can tear the parcel via the semantic action', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final (sounds, _) = await pumpStory(tester);
-
-    // The stops exclude their descendants, so the node itself must carry
-    // the tap action — excludeSemantics alone strips the GestureDetector's.
-    final parcel = tester.getSemantics(
-      find.bySemanticsIdentifier('story-stop-1'),
-    );
-    expect(parcel.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-
-    parcel.owner!.performAction(parcel.id, SemanticsAction.tap);
-    await tester.pumpAndSettle();
-    expect(sounds.rips, 1);
-    expect(find.text(storyNextHintText), findsOneWidget);
-  });
-
-  testWidgets('tearing the parcel reveals the card once, persistently', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final analytics = RecordingAnalytics()..install();
-    final (sounds, haptics) = await pumpStory(tester);
-
-    await tester.tap(find.bySemanticsIdentifier('story-stop-1'));
-    await tester.pumpAndSettle();
-
-    // The parcel became the mystery card: scene number, invitation, PLAY.
-    expect(find.text('Scene 1'), findsOneWidget);
-    expect(find.text(storyNextHintText), findsOneWidget);
-    expect(find.text('PLAY'), findsOneWidget);
-    expect(find.text(storyTapToOpenText), findsNothing);
-    expect(sounds.rips, 1);
-    expect(haptics.snaps, 1);
-    expect(analytics.events, ['scene:1']);
-    expect((await storedCelebrations()).opened, 1);
-
-    // A fresh open shows the card directly — the tear never replays.
-    final (sounds2, _) = await pumpStory(tester);
-    expect(find.text(storyNextHintText), findsOneWidget);
-    expect(sounds2.rips, 0);
-  });
-
-  testWidgets('the next scene wraps again even within the same session', (
+  testWidgets('screen readers can open the scene via the semantic action', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     await pumpStory(tester);
-    await tester.tap(find.bySemanticsIdentifier('story-stop-1'));
+
+    // The stops exclude their descendants, so the node itself must carry
+    // the tap action — excludeSemantics alone strips the GestureDetector's.
+    final card = tester.getSemantics(
+      find.bySemanticsIdentifier('story-stop-1'),
+    );
+    expect(card.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+
+    card.owner!.performAction(card.id, SemanticsAction.tap);
     await tester.pumpAndSettle();
-    expect(find.text(storyNextHintText), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets("the next scene's card shows even within the same session", (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpStory(tester);
+    expect(find.text('Scene 1'), findsOneWidget);
 
     // Scene 1 is finished from the game's flows; the SAME State instance
-    // reloads — the finished tear controller must not leak into stop 2.
+    // reloads — stop 2's card must show without any extra bookkeeping.
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       puzzleCompletionKey(
@@ -206,27 +143,26 @@ void main() {
     await pumpStory(tester, isActive: false);
     await pumpStory(tester);
 
-    // Stop 2 waits as a parcel — not a pre-torn card.
     expect(
-      find.bySemanticsLabel('Scene 2, a wrapped parcel. Tap to open.'),
+      find.bySemanticsLabel('Scene 2. $storyNextHintText'),
       findsOneWidget,
     );
-    expect(find.text(storyTapToOpenText), findsOneWidget);
-    expect(find.text('PLAY'), findsNothing);
+    expect(find.text('Scene 2'), findsOneWidget);
+    expect(find.text('PLAY'), findsOneWidget);
   });
 
-  testWidgets('the parcel cannot be torn while its arrival is playing', (
+  testWidgets('the card does not open the sheet while its arrival plays', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(finishedSceneEntries(1));
-    final sounds = _RecordingSounds();
+    final sounds = RecordingGameSounds();
     await tester.pumpWidget(
       MaterialApp(
         theme: studioTheme(),
         home: StoryScreen(
           clock: previewNow,
           sounds: sounds,
-          haptics: _RecordingHaptics(),
+          haptics: RecordingGameHaptics(),
         ),
       ),
     );
@@ -237,18 +173,59 @@ void main() {
     }
     expect(sounds.snaps, 1);
 
+    // The card is still invisible mid-reveal: it must not read as a button
+    // to screen readers, and a tap must not cover the one-time celebration
+    // with the size sheet.
+    expect(find.bySemanticsLabel('Scene 2. $storyNextHintText'), findsNothing);
     await tester.tap(
       find.bySemanticsIdentifier('story-stop-2'),
       warnIfMissed: false,
     );
     await tester.pump();
-    expect(sounds.rips, 0);
+    expect(find.byType(BottomSheet), findsNothing);
 
-    // Once the reveal lands, the same tap tears normally.
+    // Once the reveal lands, the button announces and the same tap opens
+    // the sheet normally.
     await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(
+      find.bySemanticsLabel('Scene 2. $storyNextHintText'),
+      findsOneWidget,
+    );
     await tester.tap(find.bySemanticsIdentifier('story-stop-2'));
     await tester.pumpAndSettle();
-    expect(sounds.rips, 1);
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets("a reread bubble's Play again cannot cover the celebration", (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(finishedSceneEntries(1));
+    final (sounds, _) = await pumpStoryFrames(tester);
+    expect(sounds.snaps, 1);
+
+    // Open read stop 1's lines mid-reveal (via the semantic action — the
+    // celebration has scrolled the stop off-screen) and try its replay
+    // offer: every sheet-opening path shares the celebration gate, not
+    // just the card.
+    final stop = tester.getSemantics(
+      find.bySemanticsIdentifier('story-stop-1'),
+    );
+    stop.owner!.performAction(stop.id, SemanticsAction.tap);
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.ensureVisible(find.text('Play again'));
+    await tester.pump();
+    await tester.tap(find.text('Play again'));
+    await tester.pump();
+    expect(find.byType(BottomSheet), findsNothing);
+
+    // After the reveal lands the same offer works.
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Play again'));
+    await tester.pump();
+    await tester.tap(find.text('Play again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
   });
 
   testWidgets('leaving the tab mid-reveal does not burn the celebration', (
@@ -268,48 +245,102 @@ void main() {
     expect((await storedCelebrations()).arrivals, 2);
   });
 
-  testWidgets('a tap right as the tear lands does not replay it', (
+  testWidgets('an aborted reveal rewinds, so no half-faded card waits', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(finishedSceneEntries(1));
+    final (sounds, _) = await pumpStoryFrames(tester);
+    expect(sounds.snaps, 1);
+    // Deep into the reveal: the card is fading in (it pops over the last
+    // fifth of the 2.3s arrival).
+    await tester.pump(const Duration(milliseconds: 2000));
+    double cardOpacity() => tester
+        .widget<Opacity>(
+          find.descendant(
+            of: find.bySemanticsIdentifier('story-stop-2'),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .opacity;
+    expect(cardOpacity(), inExclusiveRange(0.0, 1.0));
+
+    // Leaving the tab parks the reveal at its start, not mid-fade: the
+    // kept-alive tab must not show a half-faded card on the way back.
+    await pumpStory(tester, isActive: false);
+    expect(cardOpacity(), 0.0);
+  });
+
+  testWidgets('a reveal waits under a covering route, then plays on uncover', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(finishedSceneEntries(1));
+    final navigator = GlobalKey<NavigatorState>();
+    final sounds = RecordingGameSounds();
+    Future<void> pumpTab({required bool isActive}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          theme: studioTheme(),
+          home: StoryScreen(
+            clock: previewNow,
+            isActive: isActive,
+            sounds: sounds,
+            haptics: RecordingGameHaptics(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // Scene 2's arrival plays in full first, leaving the controller at its
+    // end — the state that would show the NEXT stop already landed.
+    await pumpTab(isActive: true);
+    expect(sounds.snaps, 1);
+    await pumpTab(isActive: false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      puzzleCompletionKey(
+        imageId: jigsawStory.stops[1].image.id,
+        columns: 5,
+        rows: 5,
+      ),
+      completionJson(DateTime(2026, 11, 2)),
+    );
+
+    // A sheet covers the tab (the size sheet's real shape) when the
+    // reload finds scene 3's pending unlock: it must wait, unplayed and
+    // unpersisted, instead of burning under the scrim…
+    unawaited(
+      showModalBottomSheet<void>(
+        context: navigator.currentContext!,
+        builder: (_) => const SizedBox(height: 200),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await pumpTab(isActive: true);
+    expect(sounds.snaps, 1);
+    expect((await storedCelebrations()).arrivals, 2);
+
+    // …with the new card already parked at the reveal's start (invisible),
+    // not shown landed and blanked again when the replay begins.
+    final card = find.descendant(
+      of: find.bySemanticsIdentifier('story-stop-3'),
+      matching: find.byType(Opacity),
+    );
+    expect(tester.widget<Opacity>(card).opacity, 0.0);
+
+    // Closing the sheet alone plays it — no tab switch needed.
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(sounds.snaps, 2);
+    expect((await storedCelebrations()).arrivals, 3);
+    expect(tester.widget<Opacity>(card).opacity, 1.0);
+  });
+
+  testWidgets('tapping the scene card starts the normal size-sheet flow', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
-    final (sounds, _) = await pumpStory(tester);
-
-    await tester.tap(find.bySemanticsIdentifier('story-stop-1'));
-    // Exactly the animation's length: completion frames, persist pending.
-    await tester.pump(const Duration(milliseconds: 1400));
-    await tester.tap(
-      find.bySemanticsIdentifier('story-stop-1'),
-      warnIfMissed: false,
-    );
-    await tester.pumpAndSettle();
-
-    expect(sounds.rips, 1);
-    expect(find.text(storyNextHintText), findsOneWidget);
-  });
-
-  testWidgets('a double-tap tears once and opens nothing by itself', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final (sounds, _) = await pumpStory(tester);
-
-    await tester.tap(find.bySemanticsIdentifier('story-stop-1'));
-    await tester.tap(
-      find.bySemanticsIdentifier('story-stop-1'),
-      warnIfMissed: false,
-    );
-    await tester.pumpAndSettle();
-
-    expect(sounds.rips, 1);
-    expect(find.byType(BottomSheet), findsNothing);
-  });
-
-  testWidgets('tapping the revealed card starts the normal size-sheet flow', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(
-      Map.fromEntries([storyCelebratedEntry(0, torn: true)]),
-    );
     await pumpStory(tester);
     expect(find.text(storyNextHintText), findsOneWidget);
 
@@ -348,7 +379,10 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(
-      Map.fromEntries([...finishedSceneEntries(2).entries, storyCelebratedEntry(2)]),
+      Map.fromEntries([
+        ...finishedSceneEntries(2).entries,
+        storyCelebratedEntry(2),
+      ]),
     );
     await pumpStory(tester);
 
@@ -377,9 +411,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('John Spilsbury'), findsNothing);
 
-    // Scene 3 waits as the parcel; scene 4 is still a locked secret.
+    // Scene 3 waits as its mystery card; scene 4 is still a locked secret.
     expect(
-      find.bySemanticsLabel('Scene 3, a wrapped parcel. Tap to open.'),
+      find.bySemanticsLabel('Scene 3. $storyNextHintText'),
       findsOneWidget,
     );
     expect(find.textContaining(jigsawStory.stops[3].image.title), findsNothing);

@@ -8,33 +8,6 @@ import 'package:jigsaw_puzzle/puzzle_piece.dart';
 
 import 'test_helpers.dart';
 
-/// Counts cue calls instead of playing audio.
-class _FakeSounds implements GameSounds {
-  int drops = 0;
-  int snaps = 0;
-  int completes = 0;
-  int rips = 0;
-  int disposals = 0;
-
-  @override
-  Future<void> preload() async {}
-
-  @override
-  void playDrop() => drops++;
-
-  @override
-  void playSnap() => snaps++;
-
-  @override
-  void playComplete() => completes++;
-
-  @override
-  void playRip() => rips++;
-
-  @override
-  Future<void> dispose() async => disposals++;
-}
-
 void main() {
   const trayThumbTouch = Offset(50, 460);
   const liftedTouch = Offset(50, 400);
@@ -107,7 +80,7 @@ void main() {
   }
 
   testWidgets('drop, snap and completion each play their cue', (tester) async {
-    final sounds = _FakeSounds();
+    final sounds = RecordingGameSounds();
     final haptics = RecordingGameHaptics();
     final game = await bootGame(tester, sounds, haptics);
 

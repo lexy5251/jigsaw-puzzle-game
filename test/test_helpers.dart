@@ -228,19 +228,13 @@ const sceneImageThree = PuzzleImage(
 const sceneFixtures = [sceneImageOne, sceneImageTwo, sceneImageThree];
 
 /// The celebration-store entry for a reader who has already SEEN every
-/// story celebration up to [finished] scenes — the trail renders at rest,
-/// with the current stop torn open into its card when [torn].
+/// story celebration up to [finished] scenes — the trail renders at rest.
 MapEntry<String, Object> storyCelebratedEntry(
   int finished, {
-  bool torn = false,
   bool finale = false,
 }) => MapEntry(
   'story.celebrations',
-  jsonEncode({
-    'arrivals': finished + 1,
-    'opened': finished + (torn ? 1 : 0),
-    'finaleShown': finale,
-  }),
+  jsonEncode({'arrivals': finished + 1, 'finaleShown': finale}),
 );
 
 /// Completion entries marking the first [count] scenes of the real story
@@ -576,8 +570,8 @@ Future<void> composePreviewSheet(
   }
 }
 
-/// Shared no-op sounds for suites that only need silence; tests that count
-/// cues keep their own recording fakes.
+/// Shared no-op sounds for suites that only need silence; suites that
+/// count cues use [RecordingGameSounds].
 class SilentGameSounds implements GameSounds {
   @override
   Future<void> preload() async {}
@@ -589,10 +583,35 @@ class SilentGameSounds implements GameSounds {
   void playComplete() {}
 
   @override
-  void playRip() {}
-  @override
   Future<void> dispose() async {}
 }
+
+/// Counts every cue and lifecycle call — the one shared fake for suites
+/// that assert which sounds played (or were preloaded and released).
+class RecordingGameSounds implements GameSounds {
+  int preloads = 0;
+  int drops = 0;
+  int snaps = 0;
+  int completes = 0;
+  int disposals = 0;
+
+  @override
+  Future<void> preload() async => preloads++;
+  @override
+  void playDrop() => drops++;
+  @override
+  void playSnap() => snaps++;
+  @override
+  void playComplete() => completes++;
+  @override
+  Future<void> dispose() async => disposals++;
+}
+
+/// The counter's number half in the game screen's app bar. The counter is
+/// two Texts (number + rest) so the snap pop can scale the number alone;
+/// scoping to the AppBar keeps a bare digit elsewhere from matching.
+Finder findCounterNumber(String number) =>
+    find.descendant(of: find.byType(AppBar), matching: find.text(number));
 
 /// Records analytics events (one compact line each) so suites can assert
 /// gameplay reports what actually happened. [install] swaps it in for the
@@ -633,9 +652,6 @@ class RecordingAnalytics implements Analytics {
   @override
   void boardColorChanged({required String colorId}) =>
       events.add('color:$colorId');
-
-  @override
-  void storySceneUnlocked({required int scene}) => events.add('scene:$scene');
 }
 
 /// Counts haptic cues so gameplay tests can assert the vibration setting

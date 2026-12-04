@@ -1,9 +1,9 @@
 // Story celebration overview:
 // 1. The trail celebrates each unlock ONCE: the newly read scene snaps into
-//    its frame, the fresh path dots pop in, and the parcel waits to be torn
-//    open. Reading all eight scenes earns a one-time finale. Replaying any
-//    of it on later visits would cheapen the moment, so what has already
-//    played is persisted here.
+//    its frame, the fresh path dots pop in, and the next scene's mystery
+//    card pops onto the trail. Reading all eight scenes earns a one-time
+//    finale. Replaying any of it on later visits would cheapen the moment,
+//    so what has already played is persisted here.
 // 2. Progress itself stays fully derived (story_track.dart); this store
 //    remembers only which celebrations the player has SEEN. Losing it can
 //    never lose progress — at worst a celebration plays again.
@@ -21,7 +21,7 @@ enum StoryReveal {
   none,
 
   /// A new scene was finished since the last look: snap the read scene in,
-  /// pop the fresh dots, land the parcel.
+  /// pop the fresh dots, pop the next mystery card.
   unlock,
 
   /// Every scene is read and the finale has not played yet.
@@ -31,39 +31,30 @@ enum StoryReveal {
 /// What has already been celebrated, as stored.
 @immutable
 class StoryCelebrations {
-  const StoryCelebrations({
-    this.arrivals = 0,
-    this.opened = 0,
-    this.finaleShown = false,
-  });
+  const StoryCelebrations({this.arrivals = 0, this.finaleShown = false});
 
   /// Stops whose arrival sequence (snap-in + dots) has played. A value of
   /// N means the trail up to stop N (1-based) has been seen growing.
   final int arrivals;
 
-  /// Parcels torn open so far. The current stop shows its mystery card
-  /// once this passes it; until then it waits as a parcel.
-  final int opened;
-
   /// Whether the all-scenes-read finale has played.
   final bool finaleShown;
 
-  StoryCelebrations copyWith({int? arrivals, int? opened, bool? finaleShown}) {
+  StoryCelebrations copyWith({int? arrivals, bool? finaleShown}) {
     return StoryCelebrations(
       arrivals: arrivals ?? this.arrivals,
-      opened: opened ?? this.opened,
       finaleShown: finaleShown ?? this.finaleShown,
     );
   }
 
   Map<String, Object> toJson() => {
     'arrivals': arrivals,
-    'opened': opened,
     'finaleShown': finaleShown,
   };
 
   /// Malformed or missing data reads as "nothing celebrated": the worst
-  /// outcome is a replayed celebration, never lost progress.
+  /// outcome is a replayed celebration, never lost progress. Unknown keys
+  /// (like the retired parcel's "opened") are simply ignored.
   factory StoryCelebrations.fromJson(String? raw) {
     if (raw == null) {
       return const StoryCelebrations();
@@ -74,11 +65,9 @@ class StoryCelebrations {
         return const StoryCelebrations();
       }
       final arrivals = data['arrivals'];
-      final opened = data['opened'];
       final finaleShown = data['finaleShown'];
       return StoryCelebrations(
         arrivals: arrivals is int && arrivals >= 0 ? arrivals : 0,
-        opened: opened is int && opened >= 0 ? opened : 0,
         finaleShown: finaleShown is bool && finaleShown,
       );
     } on Object {
@@ -90,16 +79,15 @@ class StoryCelebrations {
   bool operator ==(Object other) =>
       other is StoryCelebrations &&
       other.arrivals == arrivals &&
-      other.opened == opened &&
       other.finaleShown == finaleShown;
 
   @override
-  int get hashCode => Object.hash(arrivals, opened, finaleShown);
+  int get hashCode => Object.hash(arrivals, finaleShown);
 }
 
 /// What to play for a reader at [finished] of [total] scenes. The arrival
 /// of the very first stop plays nothing — there is no previous scene to
-/// snap in and no path yet, the parcel simply sits there.
+/// snap in and no path yet, the mystery card simply sits there.
 StoryReveal revealToPlay(
   StoryCelebrations seen, {
   required int finished,
@@ -108,16 +96,18 @@ StoryReveal revealToPlay(
   if (finished >= total) {
     return seen.finaleShown ? StoryReveal.none : StoryReveal.finale;
   }
-  if (finished > 0 && seen.arrivals < finished + 1) {
+  if (!arrivalSeen(seen, finished: finished)) {
     return StoryReveal.unlock;
   }
   return StoryReveal.none;
 }
 
-/// Whether the current stop still waits as a tearable parcel (true) or has
-/// already been torn open into its mystery card (false).
-bool currentStopWrapped(StoryCelebrations seen, {required int finished}) =>
-    seen.opened <= finished;
+/// Whether the arrival celebration for a trail at [finished] read scenes has
+/// already played — the one rule every renderer of the reveal (snap-in,
+/// path dots, card pop) must share, in lockstep with the `finished + 1` the
+/// screen persists after playing it. The very first stop has no arrival.
+bool arrivalSeen(StoryCelebrations seen, {required int finished}) =>
+    finished == 0 || seen.arrivals >= finished + 1;
 
 /// Reads and records which celebrations have played.
 abstract class StoryCelebrationStore {

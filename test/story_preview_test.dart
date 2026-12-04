@@ -38,46 +38,40 @@ void main() {
         // finished rows resolve, then paint a frame. The real awaits also
         // give the screen's async load the event-loop turns it needs
         // under runAsync — the trail exists only after it lands.
-        await precachePreviewImages(
-          tester.element(find.byType(StoryScreen)),
-          [for (final stop in jigsawStory.stops) stop.image.assetPath],
-          width: TiltedPhotoCard.thumbnailCacheWidth,
-        );
+        await precachePreviewImages(tester.element(find.byType(StoryScreen)), [
+          for (final stop in jigsawStory.stops) stop.image.assetPath,
+        ], width: TiltedPhotoCard.thumbnailCacheWidth);
         await tester.pumpAndSettle();
         if (scrollBy != 0) {
-          await tester.drag(find.byType(Scrollable).first, Offset(0, -scrollBy));
+          await tester.drag(
+            find.byType(Scrollable).first,
+            Offset(0, -scrollBy),
+          );
           await tester.pumpAndSettle();
         }
         await tester.pump();
         return boundaryKey;
       }
 
-      // Fresh: scene 1 waits as the bow-tied parcel on its slot.
+      // Fresh: scene 1 waits as its mystery card.
       await capturePreviewPng(
         await openStory(finishedSceneEntries(0)),
         'docs/story-preview-fresh-390.png',
       );
 
       // Mid-story, at rest: three read stops on the trail, scene 4's
-      // parcel waiting, slots fading below.
-      Map<String, Object> midRest({bool torn = false}) => Map.fromEntries([
+      // mystery card waiting, slots fading below.
+      final midRest = Map.fromEntries([
         ...finishedSceneEntries(3).entries,
-        storyCelebratedEntry(3, torn: torn),
+        storyCelebratedEntry(3),
       ]);
       await capturePreviewPng(
-        await openStory(midRest()),
+        await openStory(midRest),
         'docs/story-preview-mid-390.png',
       );
       await capturePreviewPng(
-        await openStory(midRest(), size: const Size(320, 568)),
+        await openStory(midRest, size: const Size(320, 568)),
         'docs/story-preview-mid-320.png',
-      );
-
-      // The same spot with the parcel torn open into the mystery card
-      // (scrolled to it — the card sits mid-trail).
-      await capturePreviewPng(
-        await openStory(midRest(torn: true), scrollBy: 760),
-        'docs/story-preview-mid-torn-390.png',
       );
 
       // The end: THE END header, the whole trail read, the plaque

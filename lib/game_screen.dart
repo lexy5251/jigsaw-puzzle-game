@@ -646,7 +646,7 @@ class _GameScreenState extends State<GameScreen> {
   /// [nextSceneToRead]'s longest-finished-prefix walk, with the just-solved
   /// scene counted as read ([completedBefore] predates this finish's
   /// write). One shared rule means the chain can never offer a scene the
-  /// page still shows wrapped — a skip-completed walk would leap past the
+  /// page still shows locked — a skip-completed walk would leap past the
   /// open scene on gapped records (a failed write mid-chain). A fully read
   /// story returns null and the run ends on the exit button.
   Future<PuzzleImage?> _findNextPuzzle(Set<String> completedBefore) async {
@@ -709,20 +709,22 @@ class _GameScreenState extends State<GameScreen> {
             child: Scaffold(
               // Constant tooltips and button texts double as semantics
               // labels for e2e tests.
-              // Default toolbar height: the one-line counter pill tops out
-              // at ~49px even at the 2x text-scale clamp, inside the 56px
-              // default — no override needed.
+              // Two-row bar (owner's 12-03 layout-A pick): the counter
+              // alone and centered on the title row, the tools pill on its
+              // own row below — one row crowded the two against each other.
+              // Default toolbar height holds the counter even at the 2x
+              // text-scale clamp (~43px line inside the 56px default).
               appBar: AppBar(
-                // The counter pill carries its own visual padding, and the
-                // tools pill leaves the title slot tight on narrow
-                // screens — default title spacing would only shrink the
-                // counter further.
+                centerTitle: true,
+                // The tools row already spends the bar's height budget;
+                // default title spacing would only shrink the counter on
+                // narrow screens.
                 titleSpacing: 0,
                 title: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: _titleMaxTextScale,
-                  // The tools pill leaves the title slot narrower than the
-                  // tested width/scale matrix assumed; the FittedBox is the
-                  // last-resort shrink for narrow screens at large scale.
+                  // Last-resort shrink: at 320-width and large scale even
+                  // the solo counter can outgrow the slot between the
+                  // back-button insets.
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: ValueListenableBuilder<int>(
@@ -730,23 +732,34 @@ class _GameScreenState extends State<GameScreen> {
                       builder: (context, placed, _) => _PaletteCounter(
                         placed: placed,
                         total: widget.size.pieceCount,
+                        // The load sets the saved count in one jump;
+                        // only snaps after it may pop.
+                        popEnabled: _resumed != null,
                       ),
                     ),
                   ),
                 ),
-                actions: [
-                  _ToolsPill(
-                    edgesOnly: _edgesOnly,
-                    onEdgesOnlyChanged: _setEdgesOnly,
-                    onReturnToTray: _game.returnLoosePiecesToTray,
-                    ghostPreview: _showGhostPreview,
-                    onGhostPreviewChanged: (enabled) {
-                      setState(() => _showGhostPreview = enabled);
-                      _game.setGhostPreview(enabled);
-                    },
-                    optionsMenu: _optionsMenu(),
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(_toolsRowHeight),
+                  child: Container(
+                    height: _toolsRowHeight,
+                    // Directional: the pill sits opposite the back button
+                    // in right-to-left languages too.
+                    alignment: AlignmentDirectional.centerEnd,
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: _ToolsPill(
+                      edgesOnly: _edgesOnly,
+                      onEdgesOnlyChanged: _setEdgesOnly,
+                      onReturnToTray: _game.returnLoosePiecesToTray,
+                      ghostPreview: _showGhostPreview,
+                      onGhostPreviewChanged: (enabled) {
+                        setState(() => _showGhostPreview = enabled);
+                        _game.setGhostPreview(enabled);
+                      },
+                      optionsMenu: _optionsMenu(),
+                    ),
                   ),
-                ],
+                ),
               ),
               // Labeled so e2e tests (and screen readers) can identify
               // the game screen — Flame's canvas exposes no semantics of
@@ -794,18 +807,48 @@ class _GameScreenState extends State<GameScreen> {
 }
 
 /// Below this width the counter drops its PIECES word so the numbers keep
-/// their size between the back button and the tools pill (the 320-width
-/// legibility matrix). Shared with palette_counter_test.
+/// their size between the back-button insets (the 320-width legibility
+/// matrix: without the drop, three-digit puzzles at the 2x scale clamp
+/// shrink visibly to fit). Shared with palette_counter_test.
 const compactCounterWidth = 360.0;
 
-/// The placed-piece counter as the v8 `.ppill`: one small-caps line on a
-/// bordered card, the placed number speaking flame (the palette-daub
-/// counter retired with the vintage lock).
+/// The tools row under the counter row — tall enough for the pill's
+/// bordered icon buttons, no taller: every pixel here comes out of the
+/// board viewport.
+const _toolsRowHeight = 48.0;
+
+/// The counter's one shared face. The number differs only in its tomato
+/// tint — same metrics keep the two Texts' baselines level.
+const _counterTextStyle = TextStyle(
+  fontFamily: displayFontFamily,
+  fontSize: 18,
+  fontWeight: displayFontWeight,
+  letterSpacing: 1.1,
+  height: 1.2,
+  color: StudioColors.ink,
+);
+const _counterNumberStyle = TextStyle(
+  fontFamily: displayFontFamily,
+  fontSize: 18,
+  fontWeight: displayFontWeight,
+  letterSpacing: 1.1,
+  height: 1.2,
+  color: StudioColors.tomato,
+);
+
+/// The placed-piece counter, unboxed (owner's 12-03 A2 pick): plain
+/// display-face text — the card chrome retired so boxes stay on tappable
+/// things only — with the number popping on every snap.
 class _PaletteCounter extends StatelessWidget {
-  const _PaletteCounter({required this.placed, required this.total});
+  const _PaletteCounter({
+    required this.placed,
+    required this.total,
+    required this.popEnabled,
+  });
 
   final int placed;
   final int total;
+  final bool popEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -813,47 +856,121 @@ class _PaletteCounter extends StatelessWidget {
     return Semantics(
       label: '$placed of $total pieces placed',
       excludeSemantics: true,
-      child: Container(
-        margin: const EdgeInsets.only(left: 8),
-        // Trimmed tight: every horizontal pixel here is scale the numbers
-        // keep at 320 width (the ≥12px legibility floor).
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: const BoxDecoration(
-          color: StudioColors.card,
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-          border: Border.fromBorderSide(
-            BorderSide(color: StudioColors.structureInk, width: 2),
+      // Two Texts, not one rich span: the pop scales only the number's
+      // render object. Same style on both keeps their baselines level
+      // under the Row's center alignment.
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Own layer: each pop frame repaints just the number, not the
+          // whole app bar and route around it.
+          RepaintBoundary(
+            child: CounterNumberPop(
+              placed: placed,
+              popEnabled: popEnabled,
+              style: _counterNumberStyle,
+            ),
           ),
-          boxShadow: [PaintedCard.groundShadow],
-        ),
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: '$placed',
-                style: const TextStyle(color: StudioColors.tomato),
-              ),
-              TextSpan(text: ' / $total${compact ? '' : ' PIECES'}'),
-            ],
+          Text(
+            ' / $total${compact ? '' : ' PIECES'}',
+            maxLines: 1,
+            style: _counterTextStyle,
           ),
-          maxLines: 1,
-          style: const TextStyle(
-            fontFamily: 'Nunito',
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
-            height: 1.2,
-            color: StudioColors.ink,
-          ),
-        ),
+        ],
       ),
+    );
+  }
+}
+
+/// The counter number with its snap pop: overshoot, dip, settle (the v2
+/// mock's A2 curve). Scaling is paint-only, so the line never reflows
+/// mid-pop. Visible only so tests can drive the animation — not part of
+/// the screen's real API.
+@visibleForTesting
+class CounterNumberPop extends StatefulWidget {
+  const CounterNumberPop({
+    super.key,
+    required this.placed,
+    required this.style,
+    this.popEnabled = true,
+  });
+
+  final int placed;
+  final TextStyle style;
+
+  /// False until the board has loaded. A resume sets the saved count in
+  /// one jump (0 → N), which is not a snap and must not pop.
+  final bool popEnabled;
+
+  @override
+  State<CounterNumberPop> createState() => _CounterNumberPopState();
+}
+
+class _CounterNumberPopState extends State<CounterNumberPop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  );
+  late final Animation<double> _scale = _pop.drive(
+    TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 1.5,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 35,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.5,
+          end: 0.88,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 30,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 0.88,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 35,
+      ),
+    ]),
+  );
+
+  @override
+  void didUpdateWidget(CounterNumberPop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Pop only when a piece lands. Both widgets must be enabled: the load
+    // frame flips popEnabled on in the same rebuild that carries the
+    // restored count. A drop to zero (Start over) never pops.
+    if (oldWidget.popEnabled &&
+        widget.popEnabled &&
+        widget.placed > oldWidget.placed &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _pop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scale,
+      child: Text('${widget.placed}', maxLines: 1, style: widget.style),
     );
   }
 }
 
 /// One white pill holds every play tool (the genre leaders' layout,
 /// owner's pick over buttons by the tray): piece tools left of the
-/// divider, view/menu right. It mirrors the counter's card surface.
+/// divider, view/menu right. Since the counter went unboxed it is the
+/// bar's only card — the caller places it, right of its own row.
 class _ToolsPill extends StatelessWidget {
   const _ToolsPill({
     required this.edgesOnly,
@@ -873,50 +990,47 @@ class _ToolsPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        // Same card recipe as the counter pill (v8 `.ppill`/`.tools`: the
-        // deliberately matched pair shares the groundShadow lift).
-        decoration: const BoxDecoration(
-          color: StudioColors.card,
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-          border: Border.fromBorderSide(
-            BorderSide(color: StudioColors.structureInk, width: 2),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      // The v8 `.tools` card recipe (the counter's retired card shared it;
+      // the groundShadow lift stays the bar's one card surface).
+      decoration: const BoxDecoration(
+        color: StudioColors.card,
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+        border: Border.fromBorderSide(
+          BorderSide(color: StudioColors.structureInk, width: 2),
+        ),
+        boxShadow: [PaintedCard.groundShadow],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          EdgesOnlyToggle(selected: edgesOnly, onChanged: onEdgesOnlyChanged),
+          IconButton(
+            tooltip: 'Return to tray',
+            visualDensity: VisualDensity.compact,
+            icon: const RisoIcon(RisoGlyph.broom),
+            onPressed: onReturnToTray,
           ),
-          boxShadow: [PaintedCard.groundShadow],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EdgesOnlyToggle(selected: edgesOnly, onChanged: onEdgesOnlyChanged),
-            IconButton(
-              tooltip: 'Return to tray',
-              visualDensity: VisualDensity.compact,
-              icon: const RisoIcon(RisoGlyph.broom),
-              onPressed: onReturnToTray,
+          Container(
+            width: 1,
+            height: 22,
+            margin: const EdgeInsets.symmetric(horizontal: 1),
+            color: StudioColors.boardOutline,
+          ),
+          IconButton(
+            tooltip: 'Image preview',
+            visualDensity: VisualDensity.compact,
+            isSelected: ghostPreview,
+            icon: const RisoIcon(RisoGlyph.imagePreview),
+            selectedIcon: const RisoIcon(
+              RisoGlyph.imagePreview,
+              color: StudioColors.tomato,
             ),
-            Container(
-              width: 1,
-              height: 22,
-              margin: const EdgeInsets.symmetric(horizontal: 1),
-              color: StudioColors.boardOutline,
-            ),
-            IconButton(
-              tooltip: 'Image preview',
-              visualDensity: VisualDensity.compact,
-              isSelected: ghostPreview,
-              icon: const RisoIcon(RisoGlyph.imagePreview),
-              selectedIcon: const RisoIcon(
-                RisoGlyph.imagePreview,
-                color: StudioColors.tomato,
-              ),
-              onPressed: () => onGhostPreviewChanged(!ghostPreview),
-            ),
-            optionsMenu,
-          ],
-        ),
+            onPressed: () => onGhostPreviewChanged(!ghostPreview),
+          ),
+          optionsMenu,
+        ],
       ),
     );
   }
@@ -971,9 +1085,9 @@ class EdgesOnlyToggle extends StatelessWidget {
 const _swatchCell = 48.0;
 const _swatchGap = 12.0;
 
-/// The title counter's text-scale cap. The AppBar height math and the
-/// rendered title must clamp at the same point, or the bar's height is
-/// computed for a different scale than its content draws at.
+/// The title counter's text-scale cap — it limits the title text only;
+/// the bar's heights are fixed (default toolbar + the tools row). Past 2x
+/// the back-button insets leave the counter no more width to grow into.
 const _titleMaxTextScale = 2.0;
 
 class _BoardColorSwatch extends StatelessWidget {

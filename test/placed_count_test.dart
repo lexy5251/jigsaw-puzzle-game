@@ -1,5 +1,5 @@
 import 'package:flame/game.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jigsaw_puzzle/puzzle_catalog.dart';
 import 'package:jigsaw_puzzle/puzzle_piece.dart';
@@ -54,7 +54,8 @@ void main() {
       );
       expect(resumed.placedCount.value, placed);
       expect(resumed.progress.lockedCount, placed);
-      expect(find.text('$placed / 24 PIECES'), findsOneWidget);
+      expect(findCounterNumber('$placed'), findsOneWidget);
+      expect(find.text(' / 24 PIECES'), findsOneWidget);
       final restored = resumed.world.children.whereType<PuzzlePiece>();
       expect(restored, hasLength(placed));
       for (final piece in restored) {

@@ -30,21 +30,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a waiting parcel lays out at 2x text on a small phone', (
+  testWidgets('a fresh trail lays out at 2x text on a small phone', (
     tester,
   ) async {
     await pumpScaled(tester, {});
-    expect(find.text(storyTapToOpenText), findsOneWidget);
+    expect(find.text('PLAY'), findsOneWidget);
+    expect(find.text(storyNextHintText), findsOneWidget);
   });
 
-  testWidgets('the torn-open card lays out at 2x text on a small phone', (
+  testWidgets('a mid-story card lays out at 2x text on a small phone', (
     tester,
   ) async {
     await pumpScaled(
       tester,
       Map.fromEntries([
         ...finishedSceneEntries(3).entries,
-        storyCelebratedEntry(3, torn: true),
+        storyCelebratedEntry(3),
       ]),
     );
     expect(find.text('PLAY'), findsOneWidget);

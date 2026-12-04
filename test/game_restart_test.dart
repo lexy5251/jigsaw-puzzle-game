@@ -2,31 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jigsaw_puzzle/game_sounds.dart';
 import 'package:jigsaw_puzzle/jigsaw_game.dart';
 import 'package:jigsaw_puzzle/puzzle_piece.dart';
 import 'package:jigsaw_puzzle/puzzle_save.dart';
 
 import 'test_helpers.dart';
-
-class _FakeSounds implements GameSounds {
-  int preloads = 0;
-  int disposals = 0;
-
-  @override
-  Future<void> preload() async => preloads++;
-  @override
-  Future<void> dispose() async => disposals++;
-  @override
-  void playDrop() {}
-  @override
-  void playSnap() {}
-  @override
-  void playComplete() {}
-
-  @override
-  void playRip() {}
-}
 
 void main() {
   late MockSharedPreferences prefs;
@@ -70,13 +50,13 @@ void main() {
   testWidgets('restart releases old textures and gives each run fresh audio', (
     tester,
   ) async {
-    final sounds = <_FakeSounds>[];
+    final sounds = <RecordingGameSounds>[];
     final old = await bootGameScreen(
       tester,
       image: singlePieceImage,
       size: singlePieceSize,
       soundsFactory: () {
-        final audio = _FakeSounds();
+        final audio = RecordingGameSounds();
         sounds.add(audio);
         return audio;
       },
@@ -140,10 +120,7 @@ void main() {
     expect(old.paused, isTrue);
     // While the restart is pending, the menu's restart item is disabled.
     await openOptionsMenu(tester);
-    expect(
-      tester.widget<MenuItemButton>(startOverMenuItem).onPressed,
-      isNull,
-    );
+    expect(tester.widget<MenuItemButton>(startOverMenuItem).onPressed, isNull);
     await tester.tapAt(const Offset(10, 10));
     await pumpRoute(tester);
 

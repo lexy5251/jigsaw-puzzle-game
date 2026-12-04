@@ -49,9 +49,6 @@ abstract class Analytics {
 
   /// A board color swatch was picked.
   void boardColorChanged({required String colorId});
-
-  /// A story parcel was torn open, revealing scene number [scene] (1-based).
-  void storySceneUnlocked({required int scene});
 }
 
 /// The silent default: nothing leaves the device.
@@ -82,7 +79,4 @@ class NoopAnalytics implements Analytics {
 
   @override
   void boardColorChanged({required String colorId}) {}
-
-  @override
-  void storySceneUnlocked({required int scene}) {}
 }

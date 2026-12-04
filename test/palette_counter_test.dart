@@ -29,16 +29,93 @@ void main() {
       size: singlePieceSize,
     );
 
-    expect(find.text('0 / 1 PIECES'), findsOneWidget);
+    expect(findCounterNumber('0'), findsOneWidget);
+    expect(find.text(' / 1 PIECES'), findsOneWidget);
 
     await completePuzzle(tester, game);
 
-    expect(find.text('1 / 1 PIECES'), findsOneWidget);
+    expect(findCounterNumber('1'), findsOneWidget);
+    expect(find.text(' / 1 PIECES'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('number pops on a snap, not on boot or start over', (
+    tester,
+  ) async {
+    Future<void> pumpCounter(int placed) => tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(),
+        home: CounterNumberPop(
+          placed: placed,
+          style: const TextStyle(fontSize: 18),
+        ),
+      ),
+    );
+    double scale() => tester
+        .widget<ScaleTransition>(
+          find.descendant(
+            of: find.byType(CounterNumberPop),
+            matching: find.byType(ScaleTransition),
+          ),
+        )
+        .scale
+        .value;
+
+    await pumpCounter(1);
+    expect(scale(), 1.0);
+
+    // A piece lands: mid-pop the number is visibly over scale 1…
+    await pumpCounter(2);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(scale(), greaterThan(1.1));
+    // …and it settles back to exactly 1.
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(scale(), 1.0);
+
+    // Start over drops the count: no pop.
+    await pumpCounter(0);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(scale(), 1.0);
+  });
+
+  testWidgets('number does not pop for the resume jump', (tester) async {
+    Future<void> pumpCounter(int placed, {required bool popEnabled}) =>
+        tester.pumpWidget(
+          MaterialApp(
+            theme: studioTheme(),
+            home: CounterNumberPop(
+              placed: placed,
+              popEnabled: popEnabled,
+              style: const TextStyle(fontSize: 18),
+            ),
+          ),
+        );
+    double scale() => tester
+        .widget<ScaleTransition>(find.byType(ScaleTransition))
+        .scale
+        .value;
+
+    // Before the board loads, nothing pops.
+    await pumpCounter(0, popEnabled: false);
+    await pumpCounter(3, popEnabled: false);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(scale(), 1.0);
+
+    // The load frame: the restored count arrives in the same rebuild that
+    // turns pops on — still the restore, not a snap.
+    await pumpCounter(7, popEnabled: true);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(scale(), 1.0);
+
+    // The first real snap after loading pops.
+    await pumpCounter(8, popEnabled: true);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(scale(), greaterThan(1.1));
+    await tester.pump(const Duration(milliseconds: 600));
+  });
+
   // Scale 3 covers the counter's own clamp: past 2x the title stops
-  // growing (the two fixed action buttons leave it no more width).
+  // growing (the back-button insets leave it no more width).
   for (final width in [320.0, 375.0, 390.0, 800.0]) {
     for (final scale in [1.0, 2.0, 3.0]) {
       testWidgets('counter fits width $width at text scale $scale', (
@@ -91,21 +168,24 @@ void main() {
         }
         expect(find.byType(BackButton), findsOneWidget);
         final bar = tester.getRect(find.byType(AppBar));
-        // Legibility floor: the FittedBox may shrink the counter when the
-        // tools pill starves the title slot, but the load-bearing number
-        // must never drop below readable — silent over-shrink would pass
-        // every containment check above.
+        // Legibility floor: the FittedBox may shrink the counter at narrow
+        // widths and large scale, but the load-bearing number must never
+        // drop below readable — silent over-shrink would pass every
+        // containment check above.
         // Narrow phones drop the PIECES word so the numbers keep their
         // size (the counter's own breakpoint, shared so they can't drift).
-        final counter = find.text(
-          width < compactCounterWidth ? '200 / 216' : '200 / 216 PIECES',
+        final number = findCounterNumber('200');
+        final rest = find.text(
+          width < compactCounterWidth ? ' / 216' : ' / 216 PIECES',
         );
-        expect(tester.getRect(counter).height, greaterThan(12));
-        final paragraph = tester.renderObject<RenderParagraph>(counter);
-        final rect = tester.getRect(counter);
-        expect(paragraph.didExceedMaxLines, isFalse);
-        expect(bar.contains(rect.topLeft), isTrue);
-        expect(bar.contains(rect.bottomRight), isTrue);
+        expect(tester.getRect(number).height, greaterThan(12));
+        for (final half in [number, rest]) {
+          final paragraph = tester.renderObject<RenderParagraph>(half);
+          final rect = tester.getRect(half);
+          expect(paragraph.didExceedMaxLines, isFalse);
+          expect(bar.contains(rect.topLeft), isTrue);
+          expect(bar.contains(rect.bottomRight), isTrue);
+        }
         expect(
           find.bySemanticsLabel('200 of 216 pieces placed'),
           findsOneWidget,
