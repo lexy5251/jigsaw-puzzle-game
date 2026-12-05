@@ -23,6 +23,7 @@ void main() {
     VoidCallback? onBackToGallery,
     int? journeyPieces,
     VoidCallback? onSeeCollection,
+    String? dailyWaitingDay,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -37,6 +38,7 @@ void main() {
               onNextPuzzle: onNextPuzzle,
               journeyPieces: journeyPieces,
               onSeeCollection: onSeeCollection,
+              dailyWaitingDay: dailyWaitingDay,
             ),
           ],
         ),
@@ -164,5 +166,40 @@ void main() {
     await tester.ensureVisible(find.text('See the collection'));
     await tester.tap(find.text('See the collection'));
     expect(sawCollection, isTrue);
+  });
+
+  group('daily-piece reminder', () {
+    Finder reminder() => find.bySemanticsIdentifier('daily-piece-reminder');
+
+    testWidgets('shows on a portrait phone', (tester) async {
+      await pumpCard(tester, onNextPuzzle: () {}, dailyWaitingDay: 'Friday');
+
+      expect(reminder(), findsOneWidget);
+    });
+
+    testWidgets('yields to the journey section', (tester) async {
+      // Both at once push the actions below the fold on small phones.
+      await pumpCard(
+        tester,
+        onNextPuzzle: () {},
+        journeyPieces: 2,
+        onSeeCollection: () {},
+        dailyWaitingDay: 'Friday',
+      );
+
+      expect(find.bySemanticsIdentifier('journey-unlock-card'), findsOneWidget);
+      expect(reminder(), findsNothing);
+    });
+
+    testWidgets('stays out of the short landscape layout', (tester) async {
+      // That layout exists to keep the actions on screen.
+      tester.view.physicalSize = const Size(740, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpCard(tester, onNextPuzzle: () {}, dailyWaitingDay: 'Friday');
+
+      expect(reminder(), findsNothing);
+      expect(find.text('Next puzzle'), findsOneWidget);
+    });
   });
 }

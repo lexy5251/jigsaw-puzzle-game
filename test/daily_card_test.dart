@@ -70,7 +70,7 @@ void main() {
     // not-started state (owner ruling, 11-26).
     expect(find.text('Not started'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
-    expect(find.text("Finish it and today's piece clicks in."), findsOneWidget);
+    expect(find.text('Finish this puzzle to fill Friday.'), findsOneWidget);
     // Journey still locked (no finishes seeded): the line is the bold
     // streak alone — no bonus-piece talk before the player has seen the
     // board (owner ruling, 11-26).
@@ -149,7 +149,10 @@ void main() {
     await pumpSelectScreen(tester, clock: fixedNow);
     await tester.pumpAndSettle();
 
-    expect(find.text('A piece clicks in for every quiet day.'), findsOneWidget);
+    expect(
+      find.text('One challenge a day builds your streak.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('bonus piece'), findsNothing);
     expect(clickedPieces(), findsNothing);
   });
@@ -164,7 +167,7 @@ void main() {
     // fulfilled in words (owner feedback 11-26: a mark alone read unclear)
     // — never the old stock Material check.
     expect(doneMarker(), findsOneWidget);
-    expect(find.text("Today's piece clicked in."), findsOneWidget);
+    expect(find.text("Friday's piece clicked in."), findsOneWidget);
     expect(find.text('In progress'), findsNothing);
     expect(find.text('Not started'), findsNothing);
     expect(
@@ -183,7 +186,7 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.text("Finish it and today's piece clicks in."), findsNothing);
+    expect(find.text('Finish this puzzle to fill Friday.'), findsNothing);
   });
 
   testWidgets('the card is one screen-reader stop, not a card plus a button', (
@@ -204,7 +207,7 @@ void main() {
         "TODAY'S CHALLENGE",
         daily.title,
         'Not started',
-        "Finish it and today's piece clicks in.",
+        'Finish this puzzle to fill Friday.',
       ]),
     );
     // ...and the visual Begin button adds no second, redundant stop.
@@ -239,8 +242,10 @@ void main() {
         home: Scaffold(
           body: DailyPuzzleCard(
             image: daily,
-            doneToday: false,
+            now: fixedNow(),
+            completedDays: const {},
             inProgress: true,
+            showBonusHook: false,
             onPlay: () {},
           ),
         ),
@@ -249,7 +254,7 @@ void main() {
     // The Continue button is the in-progress state; no status text.
     expect(find.text('In progress'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
-    expect(find.text("Finish it and today's piece clicks in."), findsOneWidget);
+    expect(find.text('Finish this puzzle to fill Friday.'), findsOneWidget);
   });
 
   testWidgets('a library save of the same painting still offers Begin', (
@@ -387,7 +392,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
-    expect(find.text("Finish it and today's piece clicks in."), findsOneWidget);
+    expect(find.text('Finish this puzzle to fill Friday.'), findsOneWidget);
   });
 
   testWidgets("a slot run of another painting offers Begin", (tester) async {
@@ -603,5 +608,47 @@ void main() {
     expect(doneMarker(), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Begin'), findsOneWidget);
     expect(find.text('The pieces wait, no pressure.'), findsOneWidget);
+  });
+
+  testWidgets('the week row lives inside the card and marks each day apart', (
+    tester,
+  ) async {
+    // 2026-11-06 is a Friday: Mon + Tue missed, Wed + Thu done, Fri
+    // open, Sat + Sun still to come.
+    SharedPreferences.setMockInitialValues({
+      'daily.days': '["2026-11-04", "2026-11-05"]',
+    });
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    // One card: the row moved inside so the streak reads as the
+    // challenge's own (owner ruling, 12-04).
+    expect(
+      find.descendant(
+        of: find.byType(DailyPuzzleCard),
+        matching: find.byType(DailyStreakRow),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('TODAY'), findsOneWidget);
+
+    List<FamilyPiece> pieces(bool Function(FamilyPiece) test) => tester
+        .widgetList<FamilyPiece>(
+          find.descendant(
+            of: find.byType(DailyStreakRow),
+            matching: find.byType(FamilyPiece),
+          ),
+        )
+        .where(test)
+        .toList();
+    // Today: a dashed flame outline, the slot this card fills.
+    expect(
+      pieces((p) => p.stroke == StudioColors.tomato && p.dashes != null),
+      hasLength(1),
+    );
+    // Missed days stay solid; days to come are dotted, so they differ.
+    final outlines = pieces((p) => p.stroke == StudioColors.structureInk);
+    expect(outlines.where((p) => p.dashes == null), hasLength(2));
+    expect(outlines.where((p) => p.dashes != null), hasLength(2));
   });
 }

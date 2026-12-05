@@ -143,6 +143,12 @@ class _GameScreenState extends State<GameScreen> {
   /// case. Set at most once per install by nature of the boundary.
   int? _journeyPieces;
 
+  /// Weekday whose daily piece is still empty when a NON-daily puzzle
+  /// finishes; null hides the reminder. Players expect any finish to fill
+  /// today's piece, so the completion card says plainly that only the
+  /// daily challenge does (owner ruling, 2026-12-04).
+  String? _dailyWaitingDay;
+
   Timer? _completionTimer;
   Timer? _revealFallbackTimer;
   bool _edgesOnly = false;
@@ -390,6 +396,7 @@ class _GameScreenState extends State<GameScreen> {
       _nextImage = null;
       _piecesEarned = 0;
       _journeyPieces = null;
+      _dailyWaitingDay = null;
     });
     // Stop new writes before awaiting any old ones. An already-held finger
     // can still deliver a release after the dialog closes.
@@ -471,6 +478,12 @@ class _GameScreenState extends State<GameScreen> {
     const completionStore = SharedPreferencesCompletionStore();
     final idsBefore = await completedImageIds(completionStore);
 
+    // Read before the writes for the same reason as idsBefore. It also
+    // feeds the daily reminder, which must be settled before the reveal so
+    // the card never grows a line after it is on screen.
+    final daysBefore = await const SharedPreferencesDailyStreakStore()
+        .completedDays();
+
     final next = await _findNextPuzzle(idsBefore);
     // The reveal depends only on the next-puzzle offer — it must not wait
     // on the record writes below, or a wedged write would hold the card
@@ -478,15 +491,21 @@ class _GameScreenState extends State<GameScreen> {
     // the fallback path).
     if (!_restarting && identical(_game, game)) {
       _nextImage = next;
+      final today = _now;
+      // Same guard as _noteEarnedPieces: on wedged storage the fallback
+      // timer may already show the card, and a late line would shove its
+      // buttons mid-tap. Skipping the reminder costs nothing lasting.
+      if (!_showCompletionCard &&
+          !widget.isDailyChallenge &&
+          !daysBefore.contains(dayKey(today))) {
+        _dailyWaitingDay = weekdayNames[today.weekday - 1];
+      }
     }
     dataReady = true;
     if (delayElapsed) {
       _revealFallbackTimer?.cancel();
       _revealCompletionCard(game);
     }
-
-    final daysBefore = await const SharedPreferencesDailyStreakStore()
-        .completedDays();
 
     // The record writes run UNCONDITIONALLY from here: a completion the
     // player saw must be stored even if a restart or a chained replacement
@@ -794,6 +813,7 @@ class _GameScreenState extends State<GameScreen> {
               final next => () => Navigator.pop(context, next),
             },
             piecesEarned: _piecesEarned,
+            dailyWaitingDay: _dailyWaitingDay,
             // The journey's one unlock moment: popping with the request
             // ends the launcher's chain, and the host screen asks the
             // shell for My Puzzles → Collection.

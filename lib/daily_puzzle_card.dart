@@ -7,23 +7,31 @@ import 'puzzle_catalog.dart';
 import 'riso_markers.dart';
 import 'studio_theme.dart';
 
-/// The daily-puzzle "Begin card": today's image, its status, and the one
-/// action. Deliberately no tracker elements — the streak lives in the
-/// quieter [DailyStreakRow] strip below it, so the home screen reads as an
-/// invitation to play, not a check-in app (owner ruling, UI-1).
+/// The daily-puzzle "Begin card": today's image, the one action, and the
+/// week's streak row inside the same card. The row moved in (owner ruling,
+/// 2026-12-04): as a separate strip, players read it as "any puzzle fills
+/// today", but only this challenge does — one card makes that link.
 class DailyPuzzleCard extends StatelessWidget {
   const DailyPuzzleCard({
     super.key,
     required this.image,
-    required this.doneToday,
+    required this.now,
+    required this.completedDays,
     required this.inProgress,
+    required this.showBonusHook,
     required this.onPlay,
   });
 
   final PuzzleImage image;
 
-  /// Whether today's pot has already bloomed.
-  final bool doneToday;
+  /// The challenge's day; also anchors the week row.
+  final DateTime now;
+
+  /// Day keys on which the daily challenge was finished.
+  final Set<String> completedDays;
+
+  /// Passed through to [DailyStreakRow.showBonusHook].
+  final bool showBonusHook;
 
   /// Whether today's challenge run sits unfinished in the private daily
   /// slot — the card offers Continue for it. The slot model keeps the
@@ -37,6 +45,8 @@ class DailyPuzzleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final doneToday = completedDays.contains(dayKey(now));
+    final weekday = weekdayNames[now.weekday - 1];
     return HomeHeroCard(
       image: image,
       // Owner's v23 rulings: challenge wording, and no visible title.
@@ -54,7 +64,7 @@ class DailyPuzzleCard extends StatelessWidget {
           // The rule line's promise, fulfilled in its own words — the
           // sticker alone read unclear on device (owner feedback 11-26).
           Text(
-            "Today's piece clicked in.",
+            "$weekday's piece clicked in.",
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.primary,
             ),
@@ -62,10 +72,22 @@ class DailyPuzzleCard extends StatelessWidget {
         else ...[
           Semantics(label: _statusText(), child: const SizedBox.shrink()),
           // The rule players otherwise trip over: only this challenge
-          // clicks today's streak piece in. Muted (v8 `.daily p`) — the
-          // flame on this card belongs to the eyebrow and Begin alone.
-          Text(
-            "Finish it and today's piece clicks in.",
+          // fills today's piece. Naming the day ties the line to the
+          // tagged slot in the row below (owner's wording pick A, 12-04).
+          Text.rich(
+            TextSpan(
+              text: 'Finish this puzzle to fill ',
+              children: [
+                TextSpan(
+                  text: weekday,
+                  style: TextStyle(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const TextSpan(text: '.'),
+              ],
+            ),
             style: theme.textTheme.bodySmall,
           ),
         ],
@@ -78,6 +100,11 @@ class DailyPuzzleCard extends StatelessWidget {
               onPressed: onPlay,
             ),
       marker: doneToday ? _doneMarker() : null,
+      footer: DailyStreakRow(
+        now: now,
+        completedDays: completedDays,
+        showBonusHook: showBonusHook,
+      ),
     );
   }
 
@@ -93,10 +120,11 @@ class DailyPuzzleCard extends StatelessWidget {
   String _statusText() => inProgress ? statusInProgressLabel : 'Not started';
 }
 
-/// The streak, demoted to ambient decor: the current week as a small row
-/// of family pieces, Monday to Sunday, with one compact text line. A
-/// completed daily clicks its piece in (tomato); today waits bigger;
-/// other days stay faint outlines.
+/// The current week as a row of family pieces, Monday to Sunday, with one
+/// compact text line; lives inside [DailyPuzzleCard]. A completed daily
+/// clicks its piece in (tomato); today waits bigger under a TODAY tag,
+/// dashed in tomato until filled; missed days are faint outlines and days
+/// still to come are dotted, so the two never read alike.
 class DailyStreakRow extends StatelessWidget {
   const DailyStreakRow({
     super.key,
@@ -115,15 +143,6 @@ class DailyStreakRow extends StatelessWidget {
   final bool showBonusHook;
 
   static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  static const _names = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -133,11 +152,14 @@ class DailyStreakRow extends StatelessWidget {
     return Column(
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            // Equal slots: inside the card there is less width, and big
+            // accessibility text must shrink the tag, not overflow the row.
             for (var i = 0; i < 7; i++)
-              _dayPiece(theme, monday.add(Duration(days: i)), today),
+              Expanded(
+                child: _dayPiece(theme, monday.add(Duration(days: i)), today),
+              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -179,7 +201,7 @@ class DailyStreakRow extends StatelessWidget {
       );
     }
     final line = completedDays.isEmpty
-        ? 'A piece clicks in for every quiet day.'
+        ? 'One challenge a day builds your streak.'
         : 'The pieces wait, no pressure.';
     return Text(line, textAlign: TextAlign.center, style: style);
   }
@@ -187,12 +209,7 @@ class DailyStreakRow extends StatelessWidget {
   Widget _dayPiece(ThemeData theme, DateTime day, DateTime today) {
     final done = completedDays.contains(dayKey(day));
     final isToday = day == today;
-    final opacity = done || isToday
-        ? 1.0
-        // Days still to come sit fainter than missed ones.
-        : day.isAfter(today)
-        ? 0.35
-        : 0.55;
+    final upcoming = day.isAfter(today);
     // A piece's state is invisible to screen readers. One label per day
     // replaces the bare weekday letter; container keeps each day its own
     // announcement instead of merging into the strip.
@@ -203,23 +220,20 @@ class DailyStreakRow extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (isToday) ...[
+            const FittedBox(fit: BoxFit.scaleDown, child: _TodayTag()),
+            const SizedBox(height: 3),
+          ],
           Opacity(
-            opacity: opacity,
-            // 22/28, up from 16/21: the streak is the screen's retention
-            // hook and earns hero-adjacent weight (owner ruling, 11-26).
-            child: done
-                ? FamilyPiece(
-                    size: isToday ? 28 : 22,
-                    fill: StudioColors.tomato,
-                    // Today's win gets the print rim, like the sticker.
-                    stroke: isToday ? StudioColors.structureInk : null,
-                    strokeWidth: 3.5,
-                  )
-                : FamilyPiece(
-                    size: isToday ? 28 : 22,
-                    stroke: StudioColors.structureInk,
-                    strokeWidth: 4,
-                  ),
+            opacity: done || isToday ? 1.0 : (upcoming ? 0.5 : 0.55),
+            // 22/28: the streak is the screen's retention hook and earns
+            // hero-adjacent weight (owner ruling, 11-26).
+            child: _piece(
+              size: isToday ? 28 : 22,
+              done: done,
+              isToday: isToday,
+              upcoming: upcoming,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -236,8 +250,42 @@ class DailyStreakRow extends StatelessWidget {
     );
   }
 
+  Widget _piece({
+    required double size,
+    required bool done,
+    required bool isToday,
+    required bool upcoming,
+  }) {
+    if (done) {
+      return FamilyPiece(
+        size: size,
+        fill: StudioColors.tomato,
+        // Today's win gets the print rim, like the sticker.
+        stroke: isToday ? StudioColors.structureInk : null,
+        strokeWidth: 3.5,
+      );
+    }
+    if (isToday) {
+      // Dashed flame: the open slot this card's challenge fills.
+      return FamilyPiece(
+        size: size,
+        stroke: StudioColors.tomato,
+        strokeWidth: 4,
+        dashes: (dash: 5, gap: 4),
+      );
+    }
+    return FamilyPiece(
+      size: size,
+      stroke: StudioColors.structureInk,
+      strokeWidth: 4,
+      // Dotted = not yet; solid faint = missed. Opacity alone made the two
+      // nearly identical.
+      dashes: upcoming ? (dash: 0.1, gap: 6) : null,
+    );
+  }
+
   String _daySemantics(DateTime day, DateTime today, bool done) {
-    final name = _names[day.weekday - 1];
+    final name = weekdayNames[day.weekday - 1];
     if (done) {
       return '$name: done';
     }
@@ -245,5 +293,32 @@ class DailyStreakRow extends StatelessWidget {
       return '$name: today, not done yet';
     }
     return day.isAfter(today) ? '$name: upcoming' : '$name: not done';
+  }
+}
+
+/// The small ink label that marks today's slot in the week row.
+class _TodayTag extends StatelessWidget {
+  const _TodayTag();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: StudioColors.structureInk,
+        borderRadius: BorderRadius.all(Radius.circular(5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+        child: Text(
+          'TODAY',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: StudioColors.card,
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+          ),
+        ),
+      ),
+    );
   }
 }

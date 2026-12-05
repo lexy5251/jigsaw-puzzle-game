@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'riso_icons.dart';
+import 'story_trail_art.dart' show dashPath;
 import 'studio_theme.dart';
 
 /// The category header's progress line; shared with tests.
@@ -21,6 +22,7 @@ class FamilyPiece extends StatelessWidget {
     this.strokeWidth = 3,
     this.outline,
     this.rotationDegrees = 0,
+    this.dashes,
   });
 
   final double size;
@@ -38,6 +40,10 @@ class FamilyPiece extends StatelessWidget {
 
   final double rotationDegrees;
 
+  /// Breaks the [stroke] into dashes, in the 48-unit icon grid. A
+  /// near-zero dash with round caps draws dots.
+  final ({double dash, double gap})? dashes;
+
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
@@ -48,6 +54,7 @@ class FamilyPiece extends StatelessWidget {
         strokeWidth: strokeWidth,
         outline: outline,
         rotationDegrees: rotationDegrees,
+        dashes: dashes,
       ),
     );
   }
@@ -60,6 +67,7 @@ class _FamilyPiecePainter extends CustomPainter {
     required this.strokeWidth,
     required this.outline,
     required this.rotationDegrees,
+    required this.dashes,
   });
 
   final Color? fill;
@@ -67,6 +75,7 @@ class _FamilyPiecePainter extends CustomPainter {
   final double strokeWidth;
   final Color? outline;
   final double rotationDegrees;
+  final ({double dash, double gap})? dashes;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -95,11 +104,16 @@ class _FamilyPiecePainter extends CustomPainter {
     }
     if (stroke case final ink?) {
       canvas.drawPath(
-        path,
+        switch (dashes) {
+          null => path,
+          final d => dashPath(path, dash: d.dash, gap: d.gap),
+        },
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = strokeWidth
           ..strokeJoin = StrokeJoin.round
+          // Round caps turn the dotted style's tiny dashes into dots.
+          ..strokeCap = dashes == null ? StrokeCap.butt : StrokeCap.round
           ..color = ink,
       );
     }
@@ -112,7 +126,8 @@ class _FamilyPiecePainter extends CustomPainter {
       old.stroke != stroke ||
       old.strokeWidth != strokeWidth ||
       old.outline != outline ||
-      old.rotationDegrees != rotationDegrees;
+      old.rotationDegrees != rotationDegrees ||
+      old.dashes != dashes;
 }
 
 /// The clicked-in piece, sans semantics: a flame piece with the pale halo

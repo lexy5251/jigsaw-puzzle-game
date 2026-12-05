@@ -236,4 +236,53 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  group('the completion card\'s daily-piece reminder', () {
+    // Players expect any finish to fill today's piece; only the daily
+    // challenge does, so a gallery finish says so (owner ruling, 12-04).
+    Finder reminder() => find.text(
+      "Friday's piece is still empty.\nOnly the daily challenge fills it.",
+    );
+
+    Future<void> finishLibraryRun(WidgetTester tester) async {
+      prefs.storage[saveKeyFor(notTheDailyImage)] = singleLoosePieceSave(
+        startedDay: dayKey(fixedNow()),
+        imageId: notTheDailyImage.id,
+      ).toJsonString();
+      final game = await bootGameScreen(
+        tester,
+        image: notTheDailyImage,
+        size: singlePieceSize,
+        clock: fixedNow,
+      );
+      await completePuzzle(tester, game);
+    }
+
+    testWidgets('shows after a gallery finish while today is open', (
+      tester,
+    ) async {
+      await finishLibraryRun(tester);
+
+      expect(reminder(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('stays hidden once today\'s daily is done', (tester) async {
+      prefs.storage[dailyDaysKey] = '["2026-11-06"]';
+      await finishLibraryRun(tester);
+
+      expect(find.text('FINISHED'), findsOneWidget);
+      expect(reminder(), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('never shows on the daily challenge itself', (tester) async {
+      final game = await boot(tester, dailyImage);
+      await completePuzzle(tester, game);
+
+      expect(find.text('FINISHED'), findsOneWidget);
+      expect(reminder(), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
 }

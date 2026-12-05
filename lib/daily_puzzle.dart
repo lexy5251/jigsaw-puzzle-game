@@ -116,6 +116,17 @@ String? dailyRunCreditDay(
   return (pinned == null || pinned == imageId) ? startedDay : null;
 }
 
+/// Full weekday names, Monday first (index = `DateTime.weekday - 1`).
+const weekdayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
 /// The windowsill's streak phrase, kept here beside the streak math.
 String streakLabel(int streak) => '$streak-day streak';
 

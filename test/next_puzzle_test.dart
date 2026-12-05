@@ -80,6 +80,10 @@ void main() {
         findsOneWidget,
       );
 
+      // The daily-piece reminder can push the actions below this short
+      // test screen's fold; players scroll the card the same way.
+      await tester.ensureVisible(find.text('Next puzzle'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Next puzzle'));
       await tester.pumpAndSettle();
       expect(route.popped, isTrue);
@@ -186,6 +190,12 @@ void main() {
       );
       await completePuzzle(tester, currentGame(tester));
 
+      // The daily-piece reminder can push the actions below this short
+      // test screen's fold; players scroll the card the same way.
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Next puzzle'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Next puzzle'));
       await tester.pumpAndSettle();
       expect(route.popResult?.id, sceneImageTwo.id);
@@ -211,6 +221,12 @@ void main() {
       );
       await completePuzzle(tester, currentGame(tester));
 
+      // The daily-piece reminder can push the actions below this short
+      // test screen's fold; players scroll the card the same way.
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Next puzzle'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Next puzzle'));
       await tester.pumpAndSettle();
       expect(route.popResult?.id, sceneImageThree.id);
@@ -243,6 +259,12 @@ void main() {
       );
       await completePuzzle(tester, currentGame(tester));
 
+      // The daily-piece reminder can push the actions below this short
+      // test screen's fold; players scroll the card the same way.
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Next puzzle'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Next puzzle'));
       await tester.pumpAndSettle();
       expect(route.popResult?.id, sceneImageThree.id);
@@ -280,6 +302,12 @@ void main() {
       );
       await completePuzzle(tester, currentGame(tester));
 
+      // The daily-piece reminder can push the actions below this short
+      // test screen's fold; players scroll the card the same way.
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Next puzzle'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Next puzzle'));
       await tester.pumpAndSettle();
       expect(route.popResult?.id, sceneImageTwo.id);

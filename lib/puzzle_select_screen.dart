@@ -446,22 +446,13 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
                             // non-null whenever [_statusLoaded] gates this
                             // branch open.
                             image: _dailyImage!,
-                            doneToday: _completedDailyDays.contains(
-                              dayKey(_dailyDate),
-                            ),
-                            inProgress: _dailyRunSize != null,
-                            onPlay: () => _playDaily(_dailyImage!),
-                          ),
-                          // More air than the cards' 10: the streak reads
-                          // as its own section, not a card footnote (owner
-                          // feedback 11-26 — the old 10/0 sat tight).
-                          const SizedBox(height: 18),
-                          DailyStreakRow(
                             now: _dailyDate,
                             completedDays: _completedDailyDays,
+                            inProgress: _dailyRunSize != null,
                             showBonusHook: _showBonusHook,
+                            onPlay: () => _playDaily(_dailyImage!),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 12),
                         ],
                       ),
                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'puzzle_catalog.dart';
+import 'story_trail_art.dart' show dashPath;
 import 'studio_surfaces.dart';
 import 'studio_theme.dart';
 
@@ -20,6 +21,7 @@ class HomeHeroCard extends StatelessWidget {
     this.marker,
     this.semanticsIdentifier,
     this.showTitle = true,
+    this.footer,
   });
 
   /// The painting on the card; also provides the title line and the
@@ -54,6 +56,11 @@ class HomeHeroCard extends StatelessWidget {
   /// screen-reader utterance either way.
   final bool showTitle;
 
+  /// Extra content under a dashed rule (the daily card's week row). It
+  /// sits outside the tap target and the merged screen-reader stop, so its
+  /// parts keep their own announcements and a tap on it starts nothing.
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -65,28 +72,53 @@ class HomeHeroCard extends StatelessWidget {
     final rowTrailing = marker ?? (stacked ? null : action);
     final actionBelow = stacked ? action : null;
 
-    return Semantics(
+    final tappable = Semantics(
       identifier: semanticsIdentifier,
       button: true,
       child: MergeSemantics(
-        child: PaintedCard(
+        child: InkWell(
           onTap: onTap,
-          padding: const EdgeInsets.all(16),
-          child: actionBelow == null
-              ? _info(theme, trailing: rowTrailing)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _info(theme, trailing: rowTrailing),
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: ExcludeSemantics(child: actionBelow),
-                    ),
-                  ],
-                ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, footer == null ? 16 : 12),
+            child: actionBelow == null
+                ? _info(theme, trailing: rowTrailing)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _info(theme, trailing: rowTrailing),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ExcludeSemantics(child: actionBelow),
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
+    );
+
+    return PaintedCard(
+      child: switch (footer) {
+        null => tappable,
+        final below => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            tappable,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _DashedRule(),
+                  const SizedBox(height: 14),
+                  below,
+                ],
+              ),
+            ),
+          ],
+        ),
+      },
     );
   }
 
@@ -171,4 +203,39 @@ class HeroCardButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A thin dashed line splitting a card into sections.
+class _DashedRule extends StatelessWidget {
+  const _DashedRule();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: 2,
+      width: double.infinity,
+      child: CustomPaint(painter: _DashedRulePainter()),
+    );
+  }
+}
+
+class _DashedRulePainter extends CustomPainter {
+  const _DashedRulePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Path()
+      ..moveTo(0, size.height / 2)
+      ..lineTo(size.width, size.height / 2);
+    canvas.drawPath(
+      dashPath(line, dash: 6, gap: 5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.height
+        ..color = StudioColors.track,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DashedRulePainter old) => false;
 }

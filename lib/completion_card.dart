@@ -29,6 +29,7 @@ class CompletionCard extends StatelessWidget {
     this.piecesEarned = 0,
     this.journeyPieces,
     this.onSeeCollection,
+    this.dailyWaitingDay,
   });
 
   final PuzzleImage image;
@@ -58,6 +59,10 @@ class CompletionCard extends StatelessWidget {
 
   /// "See the collection" — exits the game toward My Puzzles → Collection.
   final VoidCallback? onSeeCollection;
+
+  /// Weekday whose daily-challenge piece is still empty ("Friday"); null
+  /// hides the reminder. Set only for finishes that are not the daily.
+  final String? dailyWaitingDay;
 
   /// How long the blur, scrim, and card take to fade in. Tests pump this
   /// exact duration, so keep them on this constant.
@@ -149,6 +154,12 @@ class CompletionCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 _pieceWaitingLine(context),
               ],
+              // Never beside the journey section: together they push the
+              // actions below the fold on small phones.
+              if ((dailyWaitingDay, journeyPieces) case (final day?, null)) ...[
+                const SizedBox(height: 12),
+                _dailyReminder(context, day),
+              ],
               const SizedBox(height: 18),
               ..._actions(),
             ],
@@ -157,7 +168,9 @@ class CompletionCard extends StatelessWidget {
       );
     }
     // Photo sized from the viewport height so the actions stay on
-    // screen; the text column takes the card's remaining width.
+    // screen; the text column takes the card's remaining width. The daily
+    // reminder is left out here: this layout exists to keep the actions
+    // above the fold on short screens, and the home card says the same.
     final photoWidth = ((screen.height - 128) * 1.5).clamp(
       140.0,
       maxCardWidth * 0.45,
@@ -243,6 +256,55 @@ class CompletionCard extends StatelessWidget {
         style: Theme.of(
           context,
         ).textTheme.bodySmall?.copyWith(color: StudioColors.ink),
+      ),
+    );
+  }
+
+  /// The streak rule, said at the moment players get it wrong: a gallery
+  /// finish feels like it should fill today's piece, but only the daily
+  /// challenge does (owner ruling, 2026-12-04).
+  Widget _dailyReminder(BuildContext context, String day) {
+    final theme = Theme.of(context);
+    return Semantics(
+      container: true,
+      identifier: 'daily-piece-reminder',
+      child: Container(
+        // Kept compact: every pixel here pushes the actions down.
+        padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+        decoration: const BoxDecoration(
+          color: StudioColors.ground,
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+        child: Row(
+          children: [
+            // The home row's open-slot look, so the two read as one thing.
+            const ExcludeSemantics(
+              child: FamilyPiece(
+                size: 20,
+                stroke: StudioColors.tomato,
+                strokeWidth: 4,
+                dashes: (dash: 5, gap: 4),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: "$day's piece is still empty.\n",
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const TextSpan(text: 'Only the daily challenge fills it.'),
+                  ],
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: StudioColors.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
