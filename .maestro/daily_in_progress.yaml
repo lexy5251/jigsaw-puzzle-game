@@ -1,0 +1,42 @@
+# Daily path: Begin today's challenge → leave → the daily card now says
+# "In progress" → tapping it resumes the same run (no size picker).
+# The daily painting changes every day, so selectors here use the card's
+# fixed id and regex size ids instead of a painting name.
+#
+#   maestro test .maestro/daily_in_progress.yaml
+#
+# Don't run it in the minute around local midnight: the daily painting
+# and its save belong to one calendar day, so a run that crosses midnight
+# comes back to a new, Not started card.
+appId: com.lexy5251.jigsawpuzzle
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Choose a puzzle"
+
+# Fresh state: the card's hidden status says "Not started".
+- assertVisible:
+    id: "daily-card"
+    text: "(?s).*Not started.*"
+- tapOn:
+    id: "daily-card"
+
+# Begin opens the size picker; take the easiest size.
+- tapOn:
+    id: "puzzle-size-.*-5x5"
+- tapOn:
+    id: "puzzle-start"
+- assertVisible: "Puzzle board, new puzzle"
+
+- tapOn: "Back"
+- assertVisible: "Choose a puzzle"
+
+# The run sits in today's daily slot, so the card flips to In progress.
+- assertVisible:
+    id: "daily-card"
+    text: "(?s).*In progress.*"
+
+# Continue goes straight back into the saved run.
+- tapOn:
+    id: "daily-card"
+- assertVisible: "Puzzle board, resumed"

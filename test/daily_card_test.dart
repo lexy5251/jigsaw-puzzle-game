@@ -200,7 +200,12 @@ void main() {
     // Everything announces through the card's single merged node — the
     // status has no visible text anymore, so the merged label is the one
     // place screen readers still hear it...
-    final card = tester.getSemantics(find.text("TODAY'S CHALLENGE"));
+    // Searched in the real semantics tree: getSemantics on a merged-away
+    // child reads a stale node, not the one screen readers hear.
+    final card = find.semantics
+        .byLabel(RegExp("TODAY'S CHALLENGE"))
+        .evaluate()
+        .single;
     expect(
       card.label,
       stringContainsInOrder([
@@ -212,6 +217,33 @@ void main() {
     );
     // ...and the visual Begin button adds no second, redundant stop.
     expect(find.bySemanticsLabel('Begin'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('the card carries a stable id for the Maestro flows', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    SharedPreferences.setMockInitialValues({});
+    await pumpSelectScreen(tester, clock: fixedNow);
+    await tester.pumpAndSettle();
+
+    // daily_in_progress.yaml taps the card and reads its status by this
+    // id, so the id must ride on the card's ONE merged node — the one that
+    // holds the status text and the tap — not on a nameless sibling.
+    final node = find.semantics
+        .byPredicate((node) => node.identifier == 'daily-card')
+        .evaluate()
+        .single;
+    expect(
+      node.label,
+      stringContainsInOrder(["TODAY'S CHALLENGE", 'Not started']),
+    );
+    expect(node.flagsCollection.isButton, isTrue);
+
+    await tester.tap(find.bySemanticsIdentifier('daily-card'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('puzzle-start'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -477,22 +509,23 @@ void main() {
     expect(prefs.getString('daily.pick'), contains(walked.id));
   });
 
-  testWidgets('a painting finished in the gallery never becomes the challenge', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(const {});
-    await const SharedPreferencesCompletionStore().markCompleted(
-      puzzleCompletionKey(imageId: daily.id, columns: 5, rows: 5),
-    );
-    await pumpSelectScreen(tester, clock: fixedNow);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'a painting finished in the gallery never becomes the challenge',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(const {});
+      await const SharedPreferencesCompletionStore().markCompleted(
+        puzzleCompletionKey(imageId: daily.id, columns: 5, rows: 5),
+      );
+      await pumpSelectScreen(tester, clock: fixedNow);
+      await tester.pumpAndSettle();
 
-    expect(
-      cardShows(dailyPuzzleFor(fixedNow(), excludedIds: {daily.id})),
-      findsOneWidget,
-    );
-    expect(cardShows(daily), findsNothing);
-  });
+      expect(
+        cardShows(dailyPuzzleFor(fixedNow(), excludedIds: {daily.id})),
+        findsOneWidget,
+      );
+      expect(cardShows(daily), findsNothing);
+    },
+  );
 
   testWidgets('Begin after an abandoned day starts fresh, never resumes', (
     tester,

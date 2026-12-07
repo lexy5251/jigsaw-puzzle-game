@@ -113,6 +113,46 @@ void main() {
     expect(find.bySemanticsLabel('Puzzle board, resumed'), findsOneWidget);
   });
 
+  testWidgets('leaving a fresh puzzle shows the card at once', (tester) async {
+    // The live round trip the gallery_start_and_back Maestro flow drives —
+    // no seeded save: the game's own load-time save must already be
+    // readable when Back lands on the home screen.
+    SharedPreferences.setMockInitialValues({});
+    await pumpSelectScreen(tester, clock: () => now);
+    await tester.pumpAndSettle();
+    expect(continueCard(), findsNothing);
+
+    final image = others.first;
+    // The page itself, not the sideways chip row nested inside it.
+    final page = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      catalogPuzzleCard(image.id),
+      300,
+      scrollable: page,
+    );
+    await tester.tap(catalogPuzzleCard(image.id));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+    await tester.runAsync(() => settleLaunchedGame(tester));
+    expect(find.bySemanticsLabel('Puzzle board, new puzzle'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    // Real async for the status re-read, then let the pop animation end.
+    await tester.runAsync(() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GameScreen), findsNothing);
+    await tester.scrollUntilVisible(continueCard(), -300, scrollable: page);
+    expect(
+      find.descendant(of: continueCard(), matching: find.text(image.title)),
+      findsOneWidget,
+    );
+  });
+
   testWidgets("a library run of today's painting is not special", (
     tester,
   ) async {

@@ -1,0 +1,78 @@
+# Two preferences must survive a full app kill:
+#   1. a Settings switch (Vibrate on snap, on by default)
+#   2. the in-game board color (picked from the Options menu)
+#
+#   maestro test .maestro/settings_persist.yaml
+#
+# On iOS a Semantics id and the switch's on/off state land on two
+# sibling nodes: taps use the id, state checks match the switch's text.
+appId: com.lexy5251.jigsawpuzzle
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Choose a puzzle"
+
+# --- 1. Settings switch -------------------------------------------------
+- tapOn: "(?s).*Settings tab.*"
+- assertVisible:
+    text: "(?s)Vibrate on snap.*"
+    checked: true
+- tapOn:
+    id: "settings-haptics"
+- assertVisible:
+    text: "(?s)Vibrate on snap.*"
+    checked: false
+
+# --- 2. Board color -----------------------------------------------------
+- tapOn: "(?s).*Gallery tab.*"
+- scrollUntilVisible:
+    element:
+      id: "category-landscapes"
+    direction: DOWN
+- tapOn:
+    id: "category-landscapes"
+- scrollUntilVisible:
+    element:
+      id: "catalog-puzzle-alpine-lakes-panorama"
+    direction: DOWN
+- tapOn:
+    id: "catalog-puzzle-alpine-lakes-panorama"
+- tapOn:
+    id: "puzzle-size-alpine-lakes-panorama-5x5"
+- tapOn:
+    id: "puzzle-start"
+- assertVisible: "Puzzle board, new puzzle"
+
+- tapOn: "Options"
+- tapOn: "Board color: Charcoal"
+- assertVisible:
+    text: "Board color: Charcoal"
+    selected: true
+# A second tap on the button closes the menu.
+- tapOn: "Options"
+- tapOn: "Back"
+# The color is saved in the background (not awaited by the tap), so give
+# that write a beat to land before the kill — a real user never quits
+# within a frame of picking a color.
+- assertVisible: "Choose a puzzle"
+- waitForAnimationToEnd
+
+# --- Kill and relaunch, then check both stuck ----------------------------
+- stopApp
+- launchApp
+- assertVisible: "Choose a puzzle"
+
+- tapOn: "(?s).*Settings tab.*"
+- assertVisible:
+    text: "(?s)Vibrate on snap.*"
+    checked: false
+
+# The saved puzzle's Continue card is the quickest way back to a board.
+- tapOn: "(?s).*Gallery tab.*"
+- tapOn:
+    id: "continue-puzzle"
+- assertVisible: "Puzzle board, resumed"
+- tapOn: "Options"
+- assertVisible:
+    text: "Board color: Charcoal"
+    selected: true

@@ -1,0 +1,46 @@
+# Main path: Gallery → Landscapes → start a puzzle → back to the Gallery.
+# Proves the round trip works and that leaving mid-puzzle surfaces the
+# "Continue" card at the top of the Gallery.
+#
+#   maestro test .maestro/gallery_start_and_back.yaml
+appId: com.lexy5251.jigsawpuzzle
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Choose a puzzle"
+# Fresh install: nothing to continue yet.
+- assertNotVisible:
+    id: "continue-puzzle"
+
+# Landscapes is the first chip after All, so a DOWN scroll reaches it
+# (see the chip-row note in resume_after_restart.yaml).
+- scrollUntilVisible:
+    element:
+      id: "category-landscapes"
+    direction: DOWN
+- tapOn:
+    id: "category-landscapes"
+- scrollUntilVisible:
+    element:
+      id: "catalog-puzzle-wildflower-meadow"
+    direction: DOWN
+- tapOn:
+    id: "catalog-puzzle-wildflower-meadow"
+
+- tapOn:
+    id: "puzzle-size-wildflower-meadow-5x5"
+- tapOn:
+    id: "puzzle-start"
+- assertVisible: "Puzzle board, new puzzle"
+
+# The game bar's back arrow (Flutter's default "Back" tooltip).
+- tapOn: "Back"
+- assertVisible: "Choose a puzzle"
+
+# The half-done puzzle now waits in the Continue card.
+- scrollUntilVisible:
+    element:
+      id: "continue-puzzle"
+    direction: UP
+- assertVisible:
+    id: "continue-puzzle"

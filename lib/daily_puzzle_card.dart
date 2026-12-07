@@ -93,6 +93,9 @@ class DailyPuzzleCard extends StatelessWidget {
         ],
       ],
       onTap: onPlay,
+      // Maestro's handle: the card has no visible title, and its merged
+      // label changes with every day's painting.
+      semanticsIdentifier: 'daily-card',
       action: doneToday
           ? null
           : HeroCardButton(

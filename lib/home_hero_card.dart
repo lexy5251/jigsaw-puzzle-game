@@ -72,10 +72,13 @@ class HomeHeroCard extends StatelessWidget {
     final rowTrailing = marker ?? (stacked ? null : action);
     final actionBelow = stacked ? action : null;
 
-    final tappable = Semantics(
-      identifier: semanticsIdentifier,
-      button: true,
-      child: MergeSemantics(
+    // Id and button role sit INSIDE the merge so they fold into the card's
+    // one node. Outside it, iOS got a second, nameless "button" stop beside
+    // the card, and Maestro saw the id and the text on different nodes.
+    final tappable = MergeSemantics(
+      child: Semantics(
+        identifier: semanticsIdentifier,
+        button: true,
         child: InkWell(
           onTap: onTap,
           child: Padding(

@@ -1,0 +1,25 @@
+# My Puzzles → Collection opens and shows its fresh-install state.
+# On a fresh install the journey is still locked, so the tab shows the
+# "finish N more puzzles" teaser; the bonus board itself needs 5 finished
+# puzzles, which Maestro can't produce (it can't drag pieces on the Flame
+# canvas). With one teaser card there is nothing to scroll, so no scroll
+# check here either.
+#
+#   maestro test .maestro/collection_tab.yaml
+appId: com.lexy5251.jigsawpuzzle
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Choose a puzzle"
+
+- tapOn: "(?s).*My Puzzles tab.*"
+- tapOn: "(?s)Collection.*"
+- assertVisible:
+    id: "journey-teaser"
+- assertVisible: "Finish 5 more puzzles to open the journey."
+
+# The other two tabs still answer after the Collection visit.
+- tapOn: "(?s)Finished.*"
+- tapOn: "(?s)Collection.*"
+- assertVisible:
+    id: "journey-teaser"
