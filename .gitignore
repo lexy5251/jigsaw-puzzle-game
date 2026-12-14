@@ -131,3 +131,6 @@ originals/
 
 # Image QA tool output (reports + contact sheets)
 tool/image_qa/out/
+
+# Claude Code worktrees
+.claude/worktrees/

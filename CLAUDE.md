@@ -51,3 +51,30 @@ do not auto-fix.
 - Features come from `docs/puzzle-game-mvp-plan.md`; if something isn't in the
   plan, ask first. When a feature is finished, mark it in the plan:
   `✅ ... _(done YYYY-MM-DD: one-line summary)_`.
+
+# Parallel work with worktrees
+
+A worktree is a second checkout of this repo in its own folder, on its own
+branch, so two sessions can edit code without touching each other's files.
+
+- One feature = one worktree = one terminal tab. Start each with
+  `claude -w <feature>` (e.g. `claude -w images`, `claude -w maestro`).
+  The owner's original session in the main folder is the **main agent**.
+- Worktrees start from the last commit (HEAD), not from uncommitted work in
+  the main folder. If the main folder has uncommitted changes a feature
+  needs, say so before starting.
+- `docs/` is Git-ignored, so it doesn't exist inside worktrees. Read and
+  update the plan at the main folder's path:
+  `~/Desktop/projects/jigsaw-puzzle-game/docs/`.
+- Each new worktree needs `flutter pub get` before analyze/test.
+- Only one worktree uses the iOS simulator or a device at a time (Maestro,
+  device builds). Ask before taking it.
+- The never-commit rule still holds everywhere. A worktree session finishes
+  by leaving its changes uncommitted, with `flutter analyze` and
+  `flutter test` passing, then reports "ready to merge".
+- **Merging is the main agent's job, one feature at a time:** copy that
+  worktree's changes into the main folder (e.g. `git -C <worktree> diff HEAD
+  --binary | git apply --3way`, plus any new untracked files), run analyze +
+  test, report, and wait for the owner to judge and commit. Only then start
+  the next feature. If two features touch the same file, stop and ask.
+- Remove a worktree only after its changes are merged and the owner says so.

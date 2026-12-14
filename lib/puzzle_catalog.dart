@@ -213,7 +213,7 @@ const puzzleCatalog = [
   // -- Animals --
   PuzzleImage(
     id: 'pets-in-the-reading-nook',
-    title: 'Pets in the Reading Nook',
+    title: 'Pets at the Window',
     categoryId: 'animals',
     fileName: 'animals/pets_in_the_reading_nook.webp',
   ),
@@ -292,13 +292,13 @@ const puzzleCatalog = [
   ),
   PuzzleImage(
     id: 'cherry-blossom-pond',
-    title: 'Cherry Blossom Pond',
+    title: 'Cherry Blossom Path',
     categoryId: 'flowers',
     fileName: 'flowers/cherry_blossom_pond.webp',
   ),
   PuzzleImage(
     id: 'hydrangea-water-garden',
-    title: 'Hydrangea Water Garden',
+    title: 'Hydrangea Doorway',
     categoryId: 'flowers',
     fileName: 'flowers/hydrangea_water_garden.webp',
   ),
@@ -457,7 +457,7 @@ const puzzleCatalog = [
   // -- Food & Harvest --
   PuzzleImage(
     id: 'farmers-market-stall',
-    title: "Farmers' Market",
+    title: 'Weekend Pancakes',
     categoryId: 'food',
     fileName: 'food/farmers_market_stall.webp',
   ),
