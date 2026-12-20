@@ -6,7 +6,7 @@
 #
 # On iOS a Semantics id and the switch's on/off state land on two
 # sibling nodes: taps use the id, state checks match the switch's text.
-appId: com.lexy5251.jigsawpuzzle
+appId: com.iwonderif.jigsaw
 ---
 - launchApp:
     clearState: true

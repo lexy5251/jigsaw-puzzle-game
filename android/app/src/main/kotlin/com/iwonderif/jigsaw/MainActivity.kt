@@ -1,4 +1,4 @@
-package com.lexy5251.jigsawpuzzle
+package com.iwonderif.jigsaw
 
 import io.flutter.embedding.android.FlutterActivity
 

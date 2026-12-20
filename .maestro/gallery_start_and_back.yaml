@@ -3,7 +3,7 @@
 # "Continue" card at the top of the Gallery.
 #
 #   maestro test .maestro/gallery_start_and_back.yaml
-appId: com.lexy5251.jigsawpuzzle
+appId: com.iwonderif.jigsaw
 ---
 - launchApp:
     clearState: true

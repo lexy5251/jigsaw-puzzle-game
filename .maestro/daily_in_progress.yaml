@@ -8,7 +8,7 @@
 # Don't run it in the minute around local midnight: the daily painting
 # and its save belong to one calendar day, so a run that crosses midnight
 # comes back to a new, Not started card.
-appId: com.lexy5251.jigsawpuzzle
+appId: com.iwonderif.jigsaw
 ---
 - launchApp:
     clearState: true

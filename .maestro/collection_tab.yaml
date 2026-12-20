@@ -6,7 +6,7 @@
 # check here either.
 #
 #   maestro test .maestro/collection_tab.yaml
-appId: com.lexy5251.jigsawpuzzle
+appId: com.iwonderif.jigsaw
 ---
 - launchApp:
     clearState: true

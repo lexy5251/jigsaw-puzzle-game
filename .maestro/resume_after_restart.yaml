@@ -9,7 +9,7 @@
 # via the "In progress" label in the size picker, plus the board's own
 # semantics label, which says whether the game restored a save ("resumed")
 # or silently started over ("new puzzle").
-appId: com.lexy5251.jigsawpuzzle
+appId: com.iwonderif.jigsaw
 ---
 # Fresh install state so the flow is repeatable.
 - launchApp:

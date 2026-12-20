@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.lexy5251.jigsawpuzzle"
+    namespace = "com.iwonderif.jigsaw"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -19,7 +19,7 @@ android {
 
     defaultConfig {
         // Permanent once published — must match the iOS bundle ID by choice, not requirement.
-        applicationId = "com.lexy5251.jigsawpuzzle"
+        applicationId = "com.iwonderif.jigsaw"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

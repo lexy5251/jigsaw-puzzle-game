@@ -58,17 +58,17 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDzaqPXM3vFT-tyJ1Xvdzwy0HXLK7odpRI',
-    appId: '1:821960773616:android:ae90b6360c79b5c5249735',
+    appId: '1:821960773616:android:5cfce8d9bb5e4aaa249735',
     messagingSenderId: '821960773616',
     projectId: 'jigsaw-puzzle-3eufs',
     storageBucket: 'jigsaw-puzzle-3eufs.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyBpPu4NwNJwl20V67F3eNq0zqMZlahAcCc',
-    appId: '1:821960773616:ios:b67c837bb5fc4f02249735',
+    appId: '1:821960773616:ios:33f04151ee6f35cd249735',
     messagingSenderId: '821960773616',
     projectId: 'jigsaw-puzzle-3eufs',
     storageBucket: 'jigsaw-puzzle-3eufs.firebasestorage.app',
-    iosBundleId: 'com.lexy5251.jigsawpuzzle',
+    iosBundleId: 'com.iwonderif.jigsaw',
   );
 }

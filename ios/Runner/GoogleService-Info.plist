@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.lexy5251.jigsawpuzzle</string>
+	<string>com.iwonderif.jigsaw</string>
 	<key>PROJECT_ID</key>
 	<string>jigsaw-puzzle-3eufs</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:821960773616:ios:b67c837bb5fc4f02249735</string>
+	<string>1:821960773616:ios:33f04151ee6f35cd249735</string>
 </dict>
 </plist>
