@@ -418,9 +418,9 @@ class _PuzzleSelectScreenState extends State<PuzzleSelectScreen>
       },
       child: Scaffold(
         // Settings moved from a gear here to its own bottom-nav tab.
-        // The one headline-sized title in the app, with the rose accent
-        // word (v8 gallery page).
-        appBar: risoAppBar('Choose a puzzle', fontSize: 26, accent: 'puzzle'),
+        // The one headline-sized title in the app; size alone sets it
+        // apart, so it stays in plain ink (tomato is for actions only).
+        appBar: risoAppBar('Choose a puzzle', fontSize: 26),
         // Nothing until the first status load: see [_statusLoaded]. The new
         // grid state rides the same load, so the first painted frame already
         // wears its pills and stickers — nothing pops in later.

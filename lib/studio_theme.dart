@@ -82,7 +82,8 @@ abstract final class StudioColors {
   /// Text/icons on tomato.
   static const onTomato = Color(0xFFFFFFFF);
 
-  /// Candy rose — the big-title accent word only (v8 gallery headline).
+  /// Candy rose — celebration specks and the theme tertiary (was the
+  /// gallery-title accent; the title is plain ink now).
   /// Deepened from the mock's FF8FB1 (1.9:1 on the ground — unreadable):
   /// this value reaches 3.21:1 on ground and 3.62:1 on card, clearing the
   /// same 3:1 large-text floor the tomato trades at.

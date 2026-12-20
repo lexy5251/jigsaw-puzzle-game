@@ -316,45 +316,25 @@ class TiltedPhotoCard extends StatelessWidget {
 }
 
 /// A page's big title in the FillGood voice: rounded Fredoka in the one
-/// deep ink. The misprint shadow retired with the riso chrome; the only
-/// flourish left is [accent] — a trailing run painted candy rose, used by
-/// the gallery headline alone.
+/// deep ink. Size alone sets it apart; no color flourish, since tomato is
+/// reserved for actions.
 class RisoPageTitle extends StatelessWidget {
-  const RisoPageTitle(this.text, {super.key, this.fontSize = 20, this.accent});
+  const RisoPageTitle(this.text, {super.key, this.fontSize = 20});
 
   final String text;
   final double fontSize;
 
-  /// Optional trailing part of [text] rendered in rose (v8 headline:
-  /// "Choose a [puzzle]"). Must be a suffix of [text]; anything else
-  /// falls back to the plain one-ink title.
-  final String? accent;
-
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontFamily: displayFontFamily,
-      fontWeight: displayFontWeight,
-      fontSize: fontSize,
-      height: 1.1,
-      color: StudioColors.ink,
-    );
-    final accent = this.accent;
-    if (accent == null || !text.endsWith(accent) || text == accent) {
-      return Text(text, style: style);
-    }
-    final lead = text.substring(0, text.length - accent.length);
-    return Text.rich(
-      TextSpan(
-        text: lead,
-        children: [
-          TextSpan(
-            text: accent,
-            style: const TextStyle(color: StudioColors.rose),
-          ),
-        ],
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: displayFontFamily,
+        fontWeight: displayFontWeight,
+        fontSize: fontSize,
+        height: 1.1,
+        color: StudioColors.ink,
       ),
-      style: style,
     );
   }
 }
@@ -369,7 +349,6 @@ AppBar risoAppBar(
   Widget? titlePrefix,
   PreferredSizeWidget? bottom,
   double fontSize = 20,
-  String? accent,
 }) {
   return AppBar(
     centerTitle: false,
@@ -381,7 +360,7 @@ AppBar risoAppBar(
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: RisoPageTitle(title, fontSize: fontSize, accent: accent),
+            child: RisoPageTitle(title, fontSize: fontSize),
           ),
         ),
       ],

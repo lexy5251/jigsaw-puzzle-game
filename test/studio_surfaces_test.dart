@@ -151,28 +151,6 @@ void main() {
     expect(text.style!.shadows, isNull);
   });
 
-  testWidgets('RisoPageTitle: the accent suffix speaks rose', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: studioTheme(),
-        home: const RisoPageTitle('Choose a puzzle', accent: 'puzzle'),
-      ),
-    );
-    final text = tester.widget<Text>(find.text('Choose a puzzle'));
-    final span = text.textSpan! as TextSpan;
-    final accent = span.children!.single as TextSpan;
-    expect(accent.text, 'puzzle');
-    expect(accent.style!.color, StudioColors.rose);
-    // A non-suffix accent falls back to the plain one-ink title.
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: studioTheme(),
-        home: const RisoPageTitle('Choose a puzzle', accent: 'choose'),
-      ),
-    );
-    expect(find.text('Choose a puzzle'), findsOneWidget);
-  });
-
   test('the structure ink is one constant (the one-ink guarantee)', () {
     // Re-inking the chrome must stay a one-value change in
     // studio_theme.dart; every sticker surface derives from these.
