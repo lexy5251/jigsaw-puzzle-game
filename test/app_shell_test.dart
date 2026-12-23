@@ -122,7 +122,7 @@ void main() {
     await scrollSelectScreenTo(tester, tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+    await tester.tap(sizeSheetRow());
     await tester.runAsync(() async {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 60));

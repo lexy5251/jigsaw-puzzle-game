@@ -333,13 +333,23 @@ PuzzleSize initialSheetSize({
 }
 
 /// What launching a size will do. Derived once per size so the row's
-/// status word and the launch button's verb can never disagree.
-enum _SizeStatus { resume, replay, fresh }
+/// status word and its action verb can never disagree.
+enum _SizeStatus {
+  resume('Resume'),
+  replay('Play again'),
+  fresh('Start');
 
-/// The redesigned size sheet (owner's pick, 2026-11-13): the painting in
-/// its cream-mat frame, a list of size rows, and a single launch button
-/// that states what it will do — so replaying a finished size is always an
-/// explicit "Play again" press, never a silent restart.
+  const _SizeStatus(this.action);
+
+  /// The verb on the row: tapping the row does exactly this.
+  final String action;
+}
+
+/// The size sheet: the painting in its cream-mat frame and one row per
+/// size. Each row names its own action (Resume / Play again / Start) and a
+/// single tap launches it — players expected a row tap to start the game
+/// (owner, 2026-12-22). Safe because no row can lose progress: Resume only
+/// continues a save, and Play again only appears where nothing is saved.
 class _PuzzleSizePicker extends StatefulWidget {
   const _PuzzleSizePicker({
     required this.image,
@@ -360,23 +370,23 @@ class _PuzzleSizePicker extends StatefulWidget {
 }
 
 class _PuzzleSizePickerState extends State<_PuzzleSizePicker> {
-  late PuzzleSize _selected = initialSheetSize(
+  /// The likely next pick, ringed in flame as a hint.
+  late final PuzzleSize _suggested = initialSheetSize(
     inProgress: widget.inProgressSizes,
     completed: widget.completedSizes,
   );
 
-  /// Marks the pre-selected row so it can be revealed on open.
-  final _selectedRowKey = GlobalKey();
+  /// Marks the suggested row so it can be revealed on open.
+  final _suggestedRowKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    // The list always opens at the top, but the pre-selected size (the one
-    // the launch button already names) can sit below the fold in a short
-    // window — reveal it. showOnScreen scrolls minimally and is a no-op
-    // when the row is already visible.
+    // The list always opens at the top, but the suggested size can sit
+    // below the fold in a short window — reveal it. showOnScreen scrolls
+    // minimally and is a no-op when the row is already visible.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _selectedRowKey.currentContext?.findRenderObject()?.showOnScreen();
+      _suggestedRowKey.currentContext?.findRenderObject()?.showOnScreen();
     });
   }
 
@@ -442,8 +452,7 @@ class _PuzzleSizePickerState extends State<_PuzzleSizePicker> {
                   ),
                   // Title, preview, and rows all share one scroll view, so
                   // even enormous accessibility text can only push content
-                  // behind the fold — never out of existence. The launch
-                  // button stays pinned below.
+                  // behind the fold — never out of existence.
                   Flexible(
                     // Not a lazy ListView: offscreen rows must exist up
                     // front for the open-time reveal and screen readers
@@ -473,25 +482,15 @@ class _PuzzleSizePickerState extends State<_PuzzleSizePicker> {
                           for (final (index, size) in puzzleSizes.indexed) ...[
                             if (index > 0) const SizedBox(height: 8),
                             _SizeOption(
-                              key: size == _selected ? _selectedRowKey : null,
+                              key: size == _suggested ? _suggestedRowKey : null,
                               image: widget.image,
                               size: size,
-                              selected: size == _selected,
+                              suggested: size == _suggested,
                               status: _statusFor(size),
-                              onTap: () => setState(() => _selected = size),
+                              onTap: () => Navigator.pop(context, size),
                             ),
                           ],
                         ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Semantics(
-                    identifier: 'puzzle-start',
-                    child: ButtonShadow(
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(context, _selected),
-                        child: Text(_actionLabel()),
                       ),
                     ),
                   ),
@@ -534,32 +533,26 @@ class _PuzzleSizePickerState extends State<_PuzzleSizePicker> {
       ),
     );
   }
-
-  String _actionLabel() {
-    final pieces = '${_selected.pieceCount} pieces';
-    return switch (_statusFor(_selected)) {
-      _SizeStatus.resume => 'Resume · $pieces',
-      _SizeStatus.replay => 'Play again · $pieces',
-      _SizeStatus.fresh => 'Start · $pieces',
-    };
-  }
 }
 
-/// One size row: piece count on the left, status in a plain word on the
-/// right (owner's call — icon marks read as vague).
+/// One size row: piece count on the left, then the status in a plain word
+/// (owner's call — icon marks read as vague), then the action the tap
+/// takes. The whole row is the launch button.
 class _SizeOption extends StatelessWidget {
   const _SizeOption({
     super.key,
     required this.image,
     required this.size,
-    required this.selected,
+    required this.suggested,
     required this.status,
     required this.onTap,
   });
 
   final PuzzleImage image;
   final PuzzleSize size;
-  final bool selected;
+
+  /// The likely next pick: ringed in flame, its action word in flame.
+  final bool suggested;
   final _SizeStatus status;
   final VoidCallback onTap;
 
@@ -569,8 +562,8 @@ class _SizeOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: _radius,
-      side: selected
-          // The picked row rings in flame (v8 `.srow.sel`).
+      side: suggested
+          // The suggested row rings in flame (v8 `.srow.sel`).
           ? const BorderSide(color: StudioColors.tomato, width: 2.5)
           : const BorderSide(color: StudioColors.structureInk, width: 2),
     );
@@ -580,9 +573,9 @@ class _SizeOption extends StatelessWidget {
       // the sided shape would stroke it twice.
       decoration: ShapeDecoration(
         shape: const RoundedRectangleBorder(borderRadius: _radius),
-        // The selected lift is flame too — ring and shadow speak as one
+        // The suggested lift is flame too — ring and shadow speak as one
         // (v8 `.srow.sel`: 3,3 flame).
-        shadows: selected
+        shadows: suggested
             ? const [
                 BoxShadow(color: StudioColors.tomato, offset: Offset(3, 3)),
               ]
@@ -600,57 +593,104 @@ class _SizeOption extends StatelessWidget {
           excludeFromSemantics: true,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    // The stable e2e hook. The labeled node must own the
-                    // activation too — screen readers send their tap here.
-                    identifier:
-                        'puzzle-size-${image.id}-${size.columns}x${size.rows}',
-                    label: '${size.pieceCount} pieces',
-                    button: true,
-                    selected: selected,
-                    onTap: onTap,
-                    child: ExcludeSemantics(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${size.pieceCount}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // Half the row at most for the action word.
+                final actionMaxWidth = constraints.maxWidth / 2;
+                return Row(
+                  children: [
+                    // Count and status stack, so a narrow phone or big text
+                    // never squeezes three words onto one line.
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            // The stable e2e hook. The labeled node must own the
+                            // activation too — screen readers send their tap
+                            // here.
+                            identifier:
+                                'puzzle-size-${image.id}-'
+                                '${size.columns}x${size.rows}',
+                            // The action rides in the label: a screen reader
+                            // must hear what the tap does, as a sighted player
+                            // reads it.
+                            label:
+                                '${size.pieceCount} pieces, ${status.action}',
+                            // The flame ring is visual only; say it too.
+                            hint: suggested ? 'Suggested' : null,
+                            button: true,
+                            onTap: onTap,
+                            child: ExcludeSemantics(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '${size.pieceCount}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const TextSpan(text: ' pieces'),
+                                  ],
+                                ),
                               ),
                             ),
-                            const TextSpan(text: ' pieces'),
-                          ],
+                          ),
+                          // The Maestro e2e flow (resume_after_restart.yaml)
+                          // asserts these exact status texts — change them
+                          // together.
+                          if (status == _SizeStatus.resume)
+                            Semantics(
+                              // Identify this size's status independently of the
+                              // daily card's status text.
+                              identifier:
+                                  'puzzle-in-progress-${image.id}-'
+                                  '${size.columns}x${size.rows}',
+                              child: const Text(
+                                statusInProgressLabel,
+                                // Live state speaks flame (v8 status grammar) …
+                                style: TextStyle(
+                                  color: StudioColors.tomato,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            )
+                          else if (status == _SizeStatus.replay)
+                            const Text(
+                              statusCompletedLabel,
+                              // … while a resting Completed sits muted.
+                              style: TextStyle(
+                                color: StudioColors.mutedInk,
+                                fontSize: 13,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    // Natural width, capped so huge accessibility text wraps
+                    // the verb instead of overflowing. A Flexible here would
+                    // claim half the row even for a short "Start ›".
+                    // Already spoken in the row's label.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: actionMaxWidth),
+                      child: ExcludeSemantics(
+                        child: Text(
+                          '${status.action} ›',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: suggested
+                                ? StudioColors.tomato
+                                : StudioColors.structureInk,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                // The Maestro e2e flow (resume_after_restart.yaml) asserts
-                // these exact status texts — change them together.
-                if (status == _SizeStatus.resume)
-                  Semantics(
-                    // Identify this size's status independently of the daily
-                    // card's status text.
-                    identifier:
-                        'puzzle-in-progress-${image.id}-'
-                        '${size.columns}x${size.rows}',
-                    child: const Text(
-                      statusInProgressLabel,
-                      // Live state speaks flame (v8 status grammar) …
-                      style: TextStyle(color: StudioColors.tomato),
-                    ),
-                  )
-                else if (status == _SizeStatus.replay)
-                  const Text(
-                    statusCompletedLabel,
-                    // … while a resting Completed sits muted.
-                    style: TextStyle(color: StudioColors.mutedInk),
-                  ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),

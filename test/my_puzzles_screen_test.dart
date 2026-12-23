@@ -137,7 +137,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The sheet disambiguates the sizes: both runs wear their progress mark,
-    // and the first in-progress size is pre-selected as a resume.
+    // and the first in-progress size is suggested as a resume.
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(
       find.bySemanticsIdentifier('puzzle-in-progress-${started.id}-5x5'),
@@ -147,7 +147,7 @@ void main() {
       find.bySemanticsIdentifier('puzzle-in-progress-${started.id}-10x10'),
       findsOneWidget,
     );
-    expect(find.text('Resume · 25 pieces'), findsOneWidget);
+    expect(find.bySemanticsLabel('25 pieces, Resume'), findsOneWidget);
     expect(find.byType(GameScreen), findsNothing);
   });
 
@@ -182,7 +182,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Completed'), findsNothing);
-    expect(find.text('Resume · 25 pieces'), findsOneWidget);
+    expect(find.bySemanticsLabel('25 pieces, Resume'), findsOneWidget);
   });
 
   testWidgets('tapping a finished card opens the size sheet', (tester) async {
@@ -201,15 +201,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BottomSheet), findsOneWidget);
-    // The next unfinished size is pre-selected, so the finished one is not
-    // the default — picking its chip flips the button to an explicit
-    // replay (never a silent restart).
-    expect(find.text('Start · 100 pieces'), findsOneWidget);
-    await tester.tap(
-      find.bySemanticsIdentifier('puzzle-size-${finished.id}-5x5'),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Play again · 25 pieces'), findsOneWidget);
+    // Each row names its own action: the finished size reads as an
+    // explicit replay (never a silent restart), the others as a start.
+    expect(find.bySemanticsLabel('25 pieces, Play again'), findsOneWidget);
+    expect(find.bySemanticsLabel('100 pieces, Start'), findsOneWidget);
     expect(find.byType(GameScreen), findsNothing);
   });
 
@@ -327,7 +322,7 @@ void main() {
     // Earned gifts start and replay through the same size sheet as any
     // painting (owner's ruling).
     expect(find.byType(BottomSheet), findsOneWidget);
-    expect(find.text('Start · 25 pieces'), findsOneWidget);
+    expect(find.bySemanticsLabel('25 pieces, Start'), findsOneWidget);
     expect(find.byType(GameScreen), findsNothing);
   });
 

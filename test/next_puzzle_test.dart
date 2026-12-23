@@ -99,7 +99,7 @@ void main() {
         image: singlePieceImage,
         catalogs: const PuzzleCatalogs(gallery: chainTestCatalog),
       );
-      await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+      await tester.tap(sizeSheetRow());
       await tester.runAsync(() => settleLaunchedGame(tester));
       expect(
         tester.widget<GameScreen>(find.byType(GameScreen)).image.id,
@@ -114,7 +114,7 @@ void main() {
       final chained = tester.widget<GameScreen>(find.byType(GameScreen));
       expect(chained.image.id, secondTestImage.id);
       // Straight into the chained game — no size sheet in between.
-      expect(find.bySemanticsIdentifier('puzzle-start'), findsNothing);
+      expect(sizeSheetRow(), findsNothing);
       expect(flow.done, isFalse, reason: 'The flow ends at the real exit.');
 
       await tester.pageBack();

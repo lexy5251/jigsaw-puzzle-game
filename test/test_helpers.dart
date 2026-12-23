@@ -302,11 +302,19 @@ class LaunchedFlow {
   bool done = false;
 }
 
+/// The size sheet's row for [size] (default: the smallest). Tapping it
+/// launches that size. Any image matches: the sheet shows one at a time.
+Finder sizeSheetRow([
+  PuzzleSize size = const PuzzleSize(columns: 5, rows: 5),
+]) => find.bySemanticsIdentifier(
+  RegExp('^puzzle-size-.*-${size.columns}x${size.rows}\$'),
+);
+
 /// Pumps a host app whose 'open' button runs [startPuzzleFlow] on [image]
 /// and taps it, settling with the size sheet up — [pushGameScreen]'s twin
 /// for the sheet path, hoisted for the same reason: the launch recipe
-/// cannot drift between suites. Callers continue by tapping the sheet's
-/// 'puzzle-start' semantics and running [settleLaunchedGame].
+/// cannot drift between suites. Callers continue by tapping a
+/// [sizeSheetRow] and running [settleLaunchedGame].
 Future<LaunchedFlow> launchPuzzleFlowToSheet(
   WidgetTester tester, {
   required PuzzleImage image,

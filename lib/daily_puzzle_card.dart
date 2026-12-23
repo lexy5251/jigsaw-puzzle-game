@@ -299,23 +299,29 @@ class DailyStreakRow extends StatelessWidget {
   }
 }
 
-/// The small ink label that marks today's slot in the week row.
+/// The small label that marks today's slot in the week row.
+///
+/// Tomato outline, not a filled ink chip: it shares the dashed piece's
+/// colour so tag and slot read as one marker, without outweighing the row.
 class _TodayTag extends StatelessWidget {
   const _TodayTag();
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: StudioColors.structureInk,
-        borderRadius: BorderRadius.all(Radius.circular(5)),
+      decoration: BoxDecoration(
+        border: Border.all(color: StudioColors.tomato, width: 1.5),
+        borderRadius: const BorderRadius.all(Radius.circular(5)),
       ),
       child: Padding(
+        // Same padding as the old filled chip, so the outer size is
+        // unchanged: DecoratedBox paints the border over this padding
+        // rather than adding room for it.
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
         child: Text(
           'TODAY',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: StudioColors.card,
+            color: StudioColors.tomato,
             fontSize: 9,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.8,

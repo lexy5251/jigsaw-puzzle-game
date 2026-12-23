@@ -153,7 +153,7 @@ void main() {
     await tester.tap(card('first'));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsIdentifier('puzzle-start'), findsOneWidget);
+    expect(sizeSheetRow(), findsOneWidget);
   });
 
   testWidgets('cards announce as buttons', (tester) async {

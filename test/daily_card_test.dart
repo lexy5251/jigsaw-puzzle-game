@@ -243,7 +243,7 @@ void main() {
 
     await tester.tap(find.bySemanticsIdentifier('daily-card'));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsIdentifier('puzzle-start'), findsOneWidget);
+    expect(sizeSheetRow(), findsOneWidget);
     semantics.dispose();
   });
 
@@ -366,7 +366,10 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.text('Start · ${size.pieceCount} pieces'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('${size.pieceCount} pieces, Start'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('tapping the card opens the size picker for the daily image', (
@@ -379,7 +382,7 @@ void main() {
     await tester.tap(find.text("TODAY'S CHALLENGE"));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsIdentifier('puzzle-start'), findsOneWidget);
+    expect(sizeSheetRow(), findsOneWidget);
     // The sheet repeats the daily image's title above the preview.
     expect(
       find.descendant(
@@ -550,7 +553,7 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilledButton, 'Begin'));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+    await tester.tap(sizeSheetRow());
     late JigsawGame game;
     await tester.runAsync(() async {
       for (var i = 0; i < 10; i++) {
@@ -664,6 +667,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('TODAY'), findsOneWidget);
+    // The tag wears today's slot colour so the two read as one marker.
+    expect(
+      tester.widget<Text>(find.text('TODAY')).style?.color,
+      StudioColors.tomato,
+    );
 
     List<FamilyPiece> pieces(bool Function(FamilyPiece) test) => tester
         .widgetList<FamilyPiece>(

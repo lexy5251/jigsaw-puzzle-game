@@ -1,6 +1,6 @@
 {
-    "name": "jigsaw_puzzle",
-    "short_name": "jigsaw_puzzle",
+    "name": "This One Fits",
+    "short_name": "This One Fits",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

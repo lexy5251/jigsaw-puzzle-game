@@ -20,12 +20,12 @@ void main() {
     await scrollSelectScreenTo(tester, firstCard);
     await tester.tap(firstCard);
     await tester.pumpAndSettle();
-    // Fresh puzzle: the smallest size is pre-selected and reads as a start.
-    expect(find.text('Start · 25 pieces'), findsOneWidget);
+    // Fresh puzzle: the smallest size is suggested and reads as a start.
+    expect(find.bySemanticsLabel('25 pieces, Start'), findsOneWidget);
     expect(find.textContaining('In progress'), findsNothing);
 
     // Start the 25-piece game and let it fully load (writes the fresh save).
-    await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+    await tester.tap(sizeSheetRow());
     await tester.runAsync(() async {
       await tester.pumpAndSettle();
       final game = currentGame(tester);
@@ -38,7 +38,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    // Re-open the same puzzle's sheet: the saved run must be pre-selected,
+    // Re-open the same puzzle's sheet: the saved run must be suggested,
     // wearing its progress mark, with a resume (not restart) button. The
     // fresh save may have grown a continue card above, shifting the grid —
     // scroll the tile back into reach before tapping.
@@ -51,6 +51,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Resume · 25 pieces'), findsOneWidget);
+    expect(find.bySemanticsLabel('25 pieces, Resume'), findsOneWidget);
   });
 }

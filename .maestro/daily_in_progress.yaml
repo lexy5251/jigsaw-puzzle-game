@@ -24,8 +24,6 @@ appId: com.iwonderif.jigsaw
 # Begin opens the size picker; take the easiest size.
 - tapOn:
     id: "puzzle-size-.*-5x5"
-- tapOn:
-    id: "puzzle-start"
 - assertVisible: "Puzzle board, new puzzle"
 
 - tapOn: "Back"

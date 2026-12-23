@@ -362,7 +362,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Start · 25 pieces'), findsOneWidget);
+    expect(find.bySemanticsLabel('25 pieces, Start'), findsOneWidget);
   });
 
   testWidgets('a locked slot opens nothing', (tester) async {

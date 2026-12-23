@@ -84,7 +84,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // All four size chips, plus the launch button on the fresh default
-      // (smallest size pre-selected).
+      // (smallest size suggested).
       for (final size in puzzleSizes) {
         expect(
           find.bySemanticsIdentifier(
@@ -93,9 +93,9 @@ void main() {
           findsOneWidget,
         );
       }
-      expect(find.text('Start · 25 pieces'), findsOneWidget);
+      expect(find.bySemanticsLabel('25 pieces, Start'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+      await tester.tap(sizeSheetRow());
       // runAsync lets the real photo load + decode finish while the sheet-close
       // and route animations play. pumpAndSettle would hang here: Flame's game
       // loop keeps scheduling frames forever once the GameWidget mounts.
@@ -170,13 +170,11 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // The launch button is pinned below the list, so it stays tappable
-      // in a short window while the size rows scroll to fit.
-      final startButton = find.descendant(
-        of: sheet,
-        matching: find.bySemanticsIdentifier('puzzle-start'),
+      // The suggested (first) size is in reach without scrolling.
+      expect(
+        find.descendant(of: sheet, matching: sizeSheetRow()).hitTestable(),
+        findsOneWidget,
       );
-      expect(startButton.hitTestable(), findsOneWidget);
 
       // The last size starts below the list's fold and scrolls into reach.
       final lastOption = find.descendant(
@@ -199,7 +197,7 @@ void main() {
     },
   );
 
-  testWidgets('the pre-selected saved size is revealed in a short window', (
+  testWidgets('the suggested saved size is revealed in a short window', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 400);
@@ -233,8 +231,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // The sheet must open with the resumable row scrolled into view —
-    // not hidden below the fold while the button already names it.
-    expect(find.text('Resume · ${saved.pieceCount} pieces'), findsOneWidget);
+    // not hidden below the fold where the player can't see it.
+    expect(
+      find.bySemanticsLabel('${saved.pieceCount} pieces, Resume'),
+      findsOneWidget,
+    );
     final savedRow = find.bySemanticsIdentifier(
       'puzzle-size-alpine-lakes-panorama-'
       '${saved.columns}x${saved.rows}',

@@ -29,8 +29,6 @@ appId: com.iwonderif.jigsaw
 
 - tapOn:
     id: "puzzle-size-wildflower-meadow-5x5"
-- tapOn:
-    id: "puzzle-start"
 - assertVisible: "Puzzle board, new puzzle"
 
 # The game bar's back arrow (Flutter's default "Back" tooltip).

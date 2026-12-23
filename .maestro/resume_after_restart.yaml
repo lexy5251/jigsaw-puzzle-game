@@ -40,8 +40,6 @@ appId: com.iwonderif.jigsaw
     id: "puzzle-in-progress-alpine-lakes-panorama-5x5"
 - tapOn:
     id: "puzzle-size-alpine-lakes-panorama-5x5"
-- tapOn:
-    id: "puzzle-start"
 - assertVisible: "Puzzle board, new puzzle"
 
 # Kill the app completely, then relaunch WITHOUT clearing state.
@@ -70,6 +68,4 @@ appId: com.iwonderif.jigsaw
 # restored the save rather than starting a fresh board.
 - tapOn:
     id: "puzzle-size-alpine-lakes-panorama-5x5"
-- tapOn:
-    id: "puzzle-start"
 - assertVisible: "Puzzle board, resumed"

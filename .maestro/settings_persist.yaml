@@ -39,8 +39,6 @@ appId: com.iwonderif.jigsaw
     id: "catalog-puzzle-alpine-lakes-panorama"
 - tapOn:
     id: "puzzle-size-alpine-lakes-panorama-5x5"
-- tapOn:
-    id: "puzzle-start"
 - assertVisible: "Puzzle board, new puzzle"
 
 - tapOn: "Options"

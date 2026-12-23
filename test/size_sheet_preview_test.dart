@@ -112,20 +112,13 @@ void main() {
       }
       await render('finished', finishedSeed, 390, 844, 'phone-390');
 
-      // The replay flow, step by step: tap the Completed row (button flips
-      // to Play again), then launch — a fresh board, no dialog in between.
+      // The replay flow: one tap on the Completed row (it reads Play again)
+      // launches a fresh board, no dialog in between.
       {
         final boundaryKey = await openSheet(mixedSeed);
         await tester.tap(
           find.bySemanticsIdentifier('puzzle-size-${image.id}-5x5'),
         );
-        await tester.pumpAndSettle();
-        await capturePreviewPng(
-          boundaryKey,
-          'docs/size-sheet-preview-replay-selected-phone-390.png',
-        );
-
-        await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
         await settleLaunchedGame(tester);
         await capturePreviewPng(
           boundaryKey,

@@ -30,7 +30,7 @@ void main() {
     prefs.onWrite = null;
     await tester.tap(find.widgetWithText(FilledButton, 'Begin'));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+    await tester.tap(sizeSheetRow());
     late JigsawGame game;
     await tester.runAsync(() async {
       for (var i = 0; i < 10; i++) {

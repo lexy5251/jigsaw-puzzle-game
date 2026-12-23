@@ -45,7 +45,7 @@ class JigsawPuzzleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Jigsaw Puzzle',
+      title: 'This One Fits',
       theme: studioTheme(),
       home: const HomeShell(),
     );

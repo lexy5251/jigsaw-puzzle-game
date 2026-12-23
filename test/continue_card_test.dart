@@ -132,7 +132,7 @@ void main() {
     );
     await tester.tap(catalogPuzzleCard(image.id));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+    await tester.tap(sizeSheetRow());
     await tester.runAsync(() => settleLaunchedGame(tester));
     expect(find.bySemanticsLabel('Puzzle board, new puzzle'), findsOneWidget);
 
@@ -280,7 +280,10 @@ void main() {
     // No silent restart: the size sheet opens instead of the game.
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(GameScreen), findsNothing);
-    expect(find.text('Start · ${size.pieceCount} pieces'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('${size.pieceCount} pieces, Start'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a width-mismatched save falls back to the sheet too', (

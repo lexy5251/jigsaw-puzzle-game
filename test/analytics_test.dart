@@ -100,7 +100,7 @@ void main() {
 
       // The sheet opens on the smallest real size (5x5): the started event
       // carries the sheet's pick, not the fixture's native grid.
-      await tester.tap(find.bySemanticsIdentifier('puzzle-start'));
+      await tester.tap(sizeSheetRow());
       await tester.runAsync(() => settleLaunchedGame(tester));
       expect(analytics.events, ['started:test:25:gallery']);
 

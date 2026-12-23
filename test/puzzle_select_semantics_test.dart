@@ -73,15 +73,18 @@ void main() {
         'puzzle-size-alpine-lakes-panorama-5x5',
       );
       expect(easyOption.hitTestable(), findsOneWidget);
-      expect(tester.getSemantics(easyOption).label, '25 pieces');
+      expect(
+        tester.getSemantics(easyOption).label,
+        '25 pieces, ${easyInProgress ? 'Resume' : 'Start'}',
+      );
       expect(easyStatus, easyInProgress ? findsOneWidget : findsNothing);
       if (easyInProgress) {
         expect(tester.getSemantics(easyStatus).label, 'In progress');
       }
 
-      // Screen-reader activation: the labeled chip node must own the tap
-      // action, so a semantics tap (TalkBack/VoiceOver double-tap) changes
-      // the selection — the InkWell's separate node is not what's focused.
+      // Screen-reader activation: the labeled row node must own the tap
+      // action, so a semantics tap (TalkBack/VoiceOver double-tap) launches
+      // that size — the InkWell's separate node is not what's focused.
       final otherOption = find.bySemanticsIdentifier(
         'puzzle-size-alpine-lakes-panorama-'
         '${easyInProgress ? '10x10' : '5x5'}',
@@ -98,11 +101,9 @@ void main() {
           nodeId: otherNode.id,
         ),
       );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Start · ${easyInProgress ? 100 : 25} pieces'),
-        findsOneWidget,
-      );
+      await tester.runAsync(() => settleLaunchedGame(tester));
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(currentGame(tester).columns, easyInProgress ? 10 : 5);
       expect(tester.takeException(), isNull);
     });
   }

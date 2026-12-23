@@ -1,7 +1,7 @@
 // The size sheet under hostile geometry: huge accessibility text and short
 // windows. The 2026-11-13 review found the fixed-layout sheet could overflow
 // until the size rows ceased to exist — these cases pin the scrolling
-// structure (title + preview + rows scroll, launch button stays pinned).
+// structure (title, preview and rows share one scroll view).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,11 +28,8 @@ void main() {
 
     // No RenderFlex overflow anywhere.
     expect(tester.takeException(), isNull);
-    // The launch button is pinned and hittable.
-    expect(
-      find.bySemanticsIdentifier('puzzle-start').hitTestable(),
-      findsOneWidget,
-    );
+    // The first size row (each row is its own launch button) is in reach.
+    expect(sizeSheetRow().hitTestable(), findsOneWidget);
     // Every size row exists (the scroll view is not lazy) and the deepest
     // one is reachable by scrolling.
     final last = find.bySemanticsIdentifier(
